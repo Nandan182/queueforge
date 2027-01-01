@@ -1,0 +1,38 @@
+=== QUEUEFORGE STAGE 2 BENCHMARK RESULTS ===
+timestamp_utc=2027-01-01T12:30:10Z
+git_commit=a6d52d1
+harness=QueueForgeBenchmark.java (standalone Java 21 HttpClient; k6 not installed)
+
+=== HARDWARE & SOFTWARE ENVIRONMENT ===
+Linux codespaces-404aca 6.8.0-1073-azure #82~22.04.1-Ubuntu SMP Tue Oct 27 22:13:07 UTC 2026 x86_64 GNU/Linux
+vcpus=2
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+NUMA node0 CPU(s):                       0,1
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       1.2Gi       1.4Gi        63Mi       5.5Gi       6.6Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/loop4       32G  3.3G   27G  11% /workspaces
+openjdk version "21.0.8" 2025-07-15 LTS
+OpenJDK Runtime Environment Microsoft-11933203 (build 21.0.8+9-LTS)
+OpenJDK 64-Bit Server VM Microsoft-11933203 (build 21.0.8+9-LTS, mixed mode, sharing)
+docker_server=29.10.2-4 api=1.57
+
+postgres_version=16.16
+
+=== A. INGESTION RPS & LATENCY (16 concurrent clients, 1 subscribed endpoint, worker off) ===
+BENCH mode=distinct total=2000 ok=2000 err=0 concurrency=16 elapsed_ms=9985.3 rps=200.29 min_ms=16.37 p50_ms=73.02 p95_ms=140.49 p99_ms=205.96 max_ms=344.72
+distinct_db_events=2000 distinct_db_deliveries=2000
+BENCH mode=duplicate total=1000 ok=1000 err=0 concurrency=16 elapsed_ms=3383.3 rps=295.57 min_ms=7.69 p50_ms=47.66 p95_ms=93.29 p99_ms=224.67 max_ms=242.08
+duplicate_db_events=1 duplicate_db_deliveries=1 stuck_idem_rows=0
+
+=== B. WORKER DELIVERY THROUGHPUT (1000 events, HMAC-verified loopback HTTP, concurrency=8 per worker JVM, pre-booted gate) ===
+workers=1 events=1000 elapsed_ms=17642 deliveries_per_sec=56.68 unique=1000 total_http=1000 rejected=0
+workers=4 events=1000 elapsed_ms=22133 deliveries_per_sec=45.18 unique=1000 total_http=1000 rejected=0
+
+=== C. CIRCUIT BREAKER WASTED HTTP CALL PREVENTION (100 events, max_attempts=5, threshold=5, cooldown=60s, concurrency=1) ===
+circuit_state=OPEN actual_http_calls=5 sum_attempt_count=5 circuit_deferrals=100 baseline_no_cb_attempts=500 total_calls_reduced_pct=99.00 wasted_calls_after_threshold_prevented_pct=100.00

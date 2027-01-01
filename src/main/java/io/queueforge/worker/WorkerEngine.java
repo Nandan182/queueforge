@@ -76,7 +76,8 @@ public class WorkerEngine implements SmartLifecycle {
         });
         this.poller = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "qf-poller");
-            t.setDaemon(true);
+            // Keep standalone headless worker JVMs (--app.role=worker) alive until SIGTERM/SIGKILL.
+            t.setDaemon(false);
             return t;
         });
         this.heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
