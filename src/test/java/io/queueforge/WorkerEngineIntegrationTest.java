@@ -420,11 +420,16 @@ class WorkerEngineIntegrationTest extends PostgresTestBase {
             workerRepo.finalizeJob(prep.job(), httpRes);
 
             if (attempt < 5) {
-                Map<String, Object> pending = jdbcTemplate.queryForMap(
-                        "SELECT status, (next_attempt_at > now()) AS in_future FROM deliveries WHERE id = ?", deliveryId
-                );
+                long expectedCapMs = Math.min(200L, 50L * (1L << (attempt - 1)));
+                Map<String, Object> pending = jdbcTemplate.queryForMap("""
+                        SELECT status,
+                               EXTRACT(EPOCH FROM (next_attempt_at - updated_at)) * 1000.0 AS backoff_ms
+                        FROM deliveries
+                        WHERE id = ?
+                        """, deliveryId);
                 assertThat(pending.get("status")).isEqualTo("PENDING");
-                assertThat(pending.get("in_future")).isEqualTo(true);
+                double backoffMs = ((Number) pending.get("backoff_ms")).doubleValue();
+                assertThat(backoffMs).isGreaterThan(0.0).isLessThanOrEqualTo(expectedCapMs + 1.0);
             }
         }
 

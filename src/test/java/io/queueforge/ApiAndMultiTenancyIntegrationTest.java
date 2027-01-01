@@ -156,6 +156,9 @@ class ApiAndMultiTenancyIntegrationTest extends PostgresTestBase {
         ResponseEntity<String> evtA = postEvent(keyA, "iso-1", "{\"event_type\":\"order.created\",\"payload\":{\"n\":1}}");
         assertThat(evtA.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(objectMapper.readTree(evtA.getBody()).get("deliveries_created").asInt()).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM deliveries WHERE endpoint_id = ?", Integer.class, UUID.fromString(epBId)))
+                .isZero();
 
         // Tenant B triggers an event -> creates 1 delivery for B
         ResponseEntity<String> evtB = postEvent(keyB, "iso-b-1", "{\"event_type\":\"order.created\",\"payload\":{\"n\":2}}");
@@ -166,6 +169,9 @@ class ApiAndMultiTenancyIntegrationTest extends PostgresTestBase {
         );
         // Mark B delivery as DEAD_LETTER so replay attempt truly tests ownership (not 409)
         jdbcTemplate.update("UPDATE deliveries SET status = 'DEAD_LETTER' WHERE id = ?", deliveryBId);
+        byte[] secretHashBefore = jdbcTemplate.queryForObject(
+                "SELECT encrypted_secret FROM endpoints WHERE id = ?", byte[].class, UUID.fromString(epBId)
+        );
 
         // Tenant A list endpoints & deliveries must be empty
         assertThat(objectMapper.readTree(rest.exchange(
@@ -196,6 +202,20 @@ class ApiAndMultiTenancyIntegrationTest extends PostgresTestBase {
                 new HttpEntity<>(bearerHeaders(keyA)), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(rest.exchange(baseUrl("/api/v1/deliveries/" + deliveryBId + "/replay"), HttpMethod.POST,
                 new HttpEntity<>(bearerHeaders(keyA)), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Confirm none of Tenant A's blocked cross-tenant calls mutated Tenant B's state
+        Map<String, Object> epBAfter = jdbcTemplate.queryForMap(
+                "SELECT active, description, encrypted_secret FROM endpoints WHERE id = ?", UUID.fromString(epBId)
+        );
+        assertThat(epBAfter.get("active")).isEqualTo(true);
+        assertThat(epBAfter.get("description")).isEqualTo("test endpoint");
+        assertThat((byte[]) epBAfter.get("encrypted_secret")).isEqualTo(secretHashBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM deliveries WHERE id = ?", String.class, deliveryBId
+        )).isEqualTo("DEAD_LETTER");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM deliveries WHERE endpoint_id = ?", Integer.class, UUID.fromString(epBId)
+        )).isEqualTo(1);
 
         // Tenant B can rotate its own secret and gets a new secret once
         ResponseEntity<String> rotated = rest.exchange(

@@ -1,10 +1,13 @@
 package io.queueforge;
 
+import io.queueforge.config.StartupValidator;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.context.ApplicationListener;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -18,6 +21,8 @@ public class QueueForgeApplication {
         String role = findArgValue(args, "--app.role=");
 
         SpringApplicationBuilder builder = new SpringApplicationBuilder(QueueForgeApplication.class);
+        builder.listeners((ApplicationListener<ApplicationEnvironmentPreparedEvent>) event ->
+                StartupValidator.validateEnvironment(event.getEnvironment()));
 
         if (cli != null && !cli.isBlank()) {
             builder.web(WebApplicationType.NONE)
@@ -38,12 +43,17 @@ public class QueueForgeApplication {
                 System.exit(exitCode);
             }
         } catch (RuntimeException ex) {
+            Throwable root = ex;
+            while (root.getCause() != null) {
+                root = root.getCause();
+            }
+            String prefix = (cli != null && !cli.isBlank()) ? "CLI failed: " : "Startup failed: ";
+            if (root instanceof IllegalStateException) {
+                System.err.println(prefix + root.getMessage());
+                System.exit(1);
+            }
             if (cli != null && !cli.isBlank()) {
-                Throwable root = ex;
-                while (root.getCause() != null) {
-                    root = root.getCause();
-                }
-                System.err.println("CLI failed: " + root.getClass().getSimpleName()
+                System.err.println(prefix + root.getClass().getSimpleName()
                         + (root.getMessage() != null ? ": " + root.getMessage() : ""));
                 System.exit(1);
             }

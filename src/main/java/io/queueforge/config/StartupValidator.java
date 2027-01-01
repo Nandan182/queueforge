@@ -6,6 +6,7 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -26,7 +27,27 @@ public class StartupValidator {
 
     @PostConstruct
     public void validate() {
-        String role = properties.normalizedRole();
+        validateEnvironment(
+                environment,
+                properties.normalizedRole(),
+                properties.getSecurity().getMasterKey(),
+                properties.getSecurity().getAdminPasswordHash()
+        );
+    }
+
+    public static void validateEnvironment(Environment environment) {
+        String role = environment.getProperty("app.role", "all").trim().toLowerCase(Locale.ROOT);
+        String masterKey = environment.getProperty("app.security.master-key", "");
+        String adminHash = environment.getProperty("app.security.admin-password-hash", "");
+        validateEnvironment(environment, role, masterKey, adminHash);
+    }
+
+    private static void validateEnvironment(
+            Environment environment,
+            String role,
+            String masterKey,
+            String adminHash
+    ) {
         if (!VALID_ROLES.contains(role)) {
             throw new IllegalStateException("Invalid app.role: must be one of all, api, worker, receiver");
         }
@@ -35,15 +56,14 @@ public class StartupValidator {
             return;
         }
 
-        requireNonBlank("DATABASE_URL", environment.getProperty("spring.datasource.url"));
         String jdbcUrl = environment.getProperty("spring.datasource.url", "");
+        requireNonBlank("DATABASE_URL", jdbcUrl);
         if (!jdbcUrl.startsWith("jdbc:postgresql://")) {
             throw new IllegalStateException("DATABASE_URL must start with jdbc:postgresql://");
         }
         requireNonBlank("DATABASE_USERNAME", environment.getProperty("spring.datasource.username"));
         requireNonBlank("DATABASE_PASSWORD", environment.getProperty("spring.datasource.password"));
 
-        String masterKey = properties.getSecurity().getMasterKey();
         requireNonBlank("QUEUEFORGE_MASTER_KEY", masterKey);
         byte[] decoded;
         try {
@@ -55,14 +75,13 @@ public class StartupValidator {
             throw new IllegalStateException("QUEUEFORGE_MASTER_KEY must decode to exactly 32 bytes");
         }
 
-        String adminHash = properties.getSecurity().getAdminPasswordHash();
         requireNonBlank("QUEUEFORGE_ADMIN_PASSWORD_HASH", adminHash);
         if (!BCRYPT_PATTERN.matcher(adminHash.trim()).matches()) {
             throw new IllegalStateException("QUEUEFORGE_ADMIN_PASSWORD_HASH must be a valid BCrypt hash");
         }
     }
 
-    private void requireNonBlank(String envName, String value) {
+    private static void requireNonBlank(String envName, String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing required environment variable: " + envName);
         }
