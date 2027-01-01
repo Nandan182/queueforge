@@ -1,0 +1,45 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Local specification & threat model
+SPEC.md
+threat-model/
+
+# Build output
+target/
+build/
+.gradle/
+*.jar
+!**/wrapper/*.jar
+*.war
+*.class
+
+# Logs & temp
+*.log
+logs/
+tmp/
+*.tmp
+.DS_Store
+Thumbs.db
+
+# IDE / editor
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# Local data / DB dumps
+*.db
+*.sqlite
+*.sql.dump
+pgdata/
