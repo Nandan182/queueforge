@@ -40,7 +40,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(PayloadTooLargeException.class)
     public ResponseEntity<Map<String, String>> handlePayloadTooLarge(PayloadTooLargeException e) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
                 .body(Map.of("error", e.getMessage()));
     }
 

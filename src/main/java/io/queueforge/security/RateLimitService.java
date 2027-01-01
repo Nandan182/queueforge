@@ -25,6 +25,10 @@ public class RateLimitService {
 
         if (buckets.size() >= MAX_BUCKETS) {
             evictExpired(windowStart);
+            if (!buckets.containsKey(key) && buckets.size() >= MAX_BUCKETS) {
+                long retryAfter = Math.max(1L, (windowStart + WINDOW_SECONDS) - nowEpoch);
+                return new RateLimitResult(false, retryAfter);
+            }
         }
 
         WindowBucket bucket = buckets.compute(key, (k, existing) -> {

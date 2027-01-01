@@ -54,7 +54,24 @@
   - Playwright Chromium screenshots re-captured over private port forward `127.0.0.1:18080`: **39 PNGs** saved to gitignored `screenshots/` (zero CSP errors, zero JS page errors, zero horizontal overflow; only expected 404 resource log on `/does-not-exist-preview`). Visually inspected `dark`/`light`/`mobile` for `home` and `admin-dashboard`, plus `dark` `admin-deliveries`, `admin-dlq`, and `admin-endpoints`.
   - Cleaned up demo app process, ephemeral password file, log file, and Docker Compose DB (`0` containers left running).
 
-### Pending (Stage 4 — waiting for explicit OK)
-- Run free security scanners (`gitleaks`, `OSV-Scanner`, `Semgrep` CE, `OWASP ZAP` baseline) locally/in Docker, fix valid findings, re-scan.
-- Add `.github/workflows/ci.yml` running tests, `gitleaks`, and `OSV-Scanner`.
-- Write `README.md` with problem statement, Mermaid architecture diagram, trade-offs, real Stage 2 + 20-endpoint benchmark tables, `SIGKILL` chaos summary, local run steps, and env var reference.
+## 2027-01-01 — Stage 4 Complete (Home Diagram Fix, Threat Model, Spring Boot 4.1.4 Upgrade, Security Scans, CI & README)
+- **Home diagram fix (desktop & mobile):** Removed the stray `pulse-dot` circle from `Heartbeat` (desktop) and `TTL beat` (mobile). Re-routed wires cleanly outside boxes and shifted edge labels (`defer (0 tries burned)`, `OPEN`, `2xx OK`, `Fail (try 1–4)`, `Back to queue`, `After 5 fails`, flat replay rail label, and mobile `Retry 1–4` / `After 5 fails`) so zero lines cross any label. Updated `msg #42` / `#42` keyframes to glide strictly inside open wire corridors and hide while passing through node boxes, guaranteeing it never covers box text. Visually inspected `dark`, `light`, and `mobile` captures.
+- **Quick threat model (`grim-prompter`, stored locally in gitignored `threat-model/`):** Reviewed 22 core files across `api`, `web`, and `event-driven` lenses. Fixed two real Low/Medium hardening gaps:
+  - `RateLimitService.java`: fail closed (`429`) if unseen keys arrive when `buckets.size() >= MAX_BUCKETS` even after expired-entry eviction.
+  - `RateLimitFilter.java`: bound Bearer header length (`<= 263` chars) before hashing for rate-limit buckets.
+- **Chaos test race fix:** In `ChaosCrashRecoveryIT`, booting Worker B's JVM on 2 vCPUs occasionally exceeded Worker A's 6s `SLOW` delay before `SIGKILL` fired. Raised `SLOW` delay to `18000ms` and worker `read-timeout-ms` to `20000ms` (all assertions kept strict).
+- **Dependency vulnerability remediation (`Spring Boot 3.5.16` → `4.1.4`):**
+  - Initial `OSV-Scanner` run on `pom.xml` flagged **33 known vulnerabilities (`10` Critical, `9` High, `14` Medium)** on `Spring Boot 3.5.16` (3.5.x reached OSS EOL June 30, 2026).
+  - Upgraded to `spring-boot-starter-parent:4.1.4` (Spring Framework `7.0.12`, Spring Security `7.1.4`, Tomcat `11.0.30`, PostgreSQL JDBC `42.7.15`, Jackson `3`, Flyway `12.4.0`, `log4j-api 2.25.6`, `jackson-2-bom 2.21.10`, `commons-compress 1.28.0`), updated modular starters (`webmvc`, `flyway`, `webmvc-test`, `security-test`, `restclient`, `resttestclient`), Jackson 3 imports, `HttpStatus.CONTENT_TOO_LARGE`, and relative `/login` redirect assertion.
+  - Re-ran `OSV-Scanner` on `pom.xml`: **`No issues found`**.
+- **Web security headers:** Added `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, and `Cross-Origin-Embedder-Policy: require-corp` to `SecurityConfig.java`, clearing all 4 Low warnings from the initial `OWASP ZAP` baseline scan.
+- **Security scans verified:**
+  - `gitleaks` (`8.30.1`): `0` leaks.
+  - `OSV-Scanner` (`ghcr.io/google/osv-scanner:latest` on `pom.xml`): `No issues found`.
+  - `Semgrep` CE (`semgrep/semgrep`, `--metrics=off`, `p/java`, `p/security-audit`, `p/javascript`): `0` findings across `75` files / `178` rules.
+  - `OWASP ZAP` baseline (`ghcr.io/zaproxy/zaproxy:stable` against local `dev` 50-message demo): `FAIL-NEW: 0`, `PASS: 64`, `0` High/Medium/Low warnings (`4` Informational notices only).
+- **Final test run (`./mvnw -B verify` on Spring Boot `4.1.4`):** **49 / 49 passed** (`WorkerEngineIntegrationTest`: 5, `StartupValidatorAndCryptoTest`: 2, `SsrfAndHmacSecurityTest`: 31, `ApiAndMultiTenancyIntegrationTest`: 5, `WebSecurityAndUiIntegrationTest`: 5, `ChaosCrashRecoveryIT`: 1 — `workerA=worker-19794@codespaces-404aca-aeb73e93 killedLeases=4 totalEvents=12 uniqueEvents=12 totalHttpRequests=16 dedupedDuplicates=4 rejected=0 recoveryElapsedMs=18300`).
+- **CI & documentation:** Added `.github/workflows/ci.yml` (`tests`, `gitleaks`, `osv-scanner` on every push & PR, minimal `contents: read` permissions). Added `docs/images/home.png` and `docs/images/dashboard.png` (synthetic demo data only) and wrote `README.md` (problem statement, Mermaid diagram, trade-offs, honest benchmark tables with hardware noting 4 workers were not faster than 1 and that the 99% circuit breaker figure comes from a non-recovering endpoint, `SIGKILL` summary, scanner results, local run steps, env vars, and Neon hosting notes).
+
+### Remaining for Neon / Cloud Hosting
+- Configure Neon JDBC SSL URL (`?sslmode=require`), `SESSION_COOKIE_SECURE=true`, trusted forwarded-IP strategy behind HTTPS proxy, never enable `dev` profile / seeder / demo receiver publicly, add backup/retention policy and master-key rotation support, and externalize rate limiting if scaling to multiple API replicas.

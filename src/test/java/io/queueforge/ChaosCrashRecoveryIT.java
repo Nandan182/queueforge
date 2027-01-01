@@ -1,7 +1,7 @@
 package io.queueforge;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -108,12 +108,12 @@ class ChaosCrashRecoveryIT {
             String endpointSecret = MAPPER.readTree(epResp.body()).get("secret").asText();
             assertThat(endpointSecret).startsWith("whsec_");
 
-            // 4. Switch Demo Receiver to SLOW mode (6000ms delay > 2000ms lease)
+            // 4. Switch Demo Receiver to SLOW mode (18000ms delay > 2000ms lease; stays blocked past Worker B startup)
             HttpResponse<String> slowResp = sendJson(
                     "POST", "http://127.0.0.1:" + receiverPort + "/receiver/mode",
                     null, null, MAPPER.writeValueAsString(Map.of(
                             "mode", "SLOW",
-                            "delay_ms", 6000,
+                            "delay_ms", 18000,
                             "signing_secret", endpointSecret
                     ))
             );
@@ -128,7 +128,8 @@ class ChaosCrashRecoveryIT {
                     "--app.worker.lease-millis=2000",
                     "--app.worker.poll-interval-ms=100",
                     "--app.worker.base-retry-delay-ms=100",
-                    "--app.worker.max-retry-delay-ms=500"
+                    "--app.worker.max-retry-delay-ms=500",
+                    "--app.worker.read-timeout-ms=20000"
             ), workerALogs);
             spawned.add(workerA);
             waitForLogLine(workerALogs, "Worker engine started", workerA, 30);
@@ -155,7 +156,8 @@ class ChaosCrashRecoveryIT {
                     "--app.worker.lease-millis=2000",
                     "--app.worker.poll-interval-ms=100",
                     "--app.worker.base-retry-delay-ms=100",
-                    "--app.worker.max-retry-delay-ms=500"
+                    "--app.worker.max-retry-delay-ms=500",
+                    "--app.worker.read-timeout-ms=20000"
             ), workerBLogs);
             spawned.add(workerB);
             waitForLogLine(workerBLogs, "Worker engine started", workerB, 30);

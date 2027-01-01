@@ -60,7 +60,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         // API mode: key by hash prefix of Authorization token (never store raw keys) or IP.
         String auth = request.getHeader("Authorization");
         String bucketId;
-        if (auth != null && auth.startsWith("Bearer ") && auth.length() > 7) {
+        if (auth != null && auth.startsWith("Bearer ") && auth.length() > 7 && auth.length() <= 263) {
             bucketId = "api-key:" + CryptoUtil.sha256Hex(auth.substring(7).trim()).substring(0, 16);
         } else {
             bucketId = "api-ip:" + safeClientKey(request.getRemoteAddr());

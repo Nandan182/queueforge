@@ -1,7 +1,7 @@
 package io.queueforge;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.queueforge.cli.ApiKeyCliRunner;
 import io.queueforge.config.AppProperties;
 import io.queueforge.crypto.CryptoUtil;
@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -52,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "app.role=api"
         }
 )
+@AutoConfigureTestRestTemplate
 @ActiveProfiles({"test", "dev"})
 class ApiAndMultiTenancyIntegrationTest extends PostgresTestBase {
 
@@ -331,7 +333,7 @@ class ApiAndMultiTenancyIntegrationTest extends PostgresTestBase {
         // 65,537-byte payload -> 413 Payload Too Large
         String overData = "a".repeat(65_537 - 8);
         String overBody = "{\"event_type\":\"size.test\",\"payload\":{\"d\":\"" + overData + "\"}}";
-        assertThat(postEvent(keyA, "size-over", overBody).getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(postEvent(keyA, "size-over", overBody).getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
 
         // Chunked request > 72 KB envelope (no Content-Length header) -> 413
         HttpURLConnection conn = (HttpURLConnection) URI.create(baseUrl("/api/v1/events")).toURL().openConnection();

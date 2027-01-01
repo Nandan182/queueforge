@@ -4,11 +4,11 @@ import io.queueforge.security.RateLimitService;
 import io.queueforge.service.ApiKeyService;
 import io.queueforge.service.EndpointService;
 import io.queueforge.service.EventService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -137,7 +137,7 @@ class WebSecurityAndUiIntegrationTest {
 
     @Test
     void adminAuthRedirectsUnauthenticatedRejectsBadPasswordAndAcceptsBcryptLogin() throws Exception {
-        mockMvc.perform(get("/admin")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("http://localhost/login"));
+        mockMvc.perform(get("/admin")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/admin/endpoints")).andExpect(status().is3xxRedirection());
         mockMvc.perform(get("/admin/api/summary")).andExpect(status().is3xxRedirection());
 

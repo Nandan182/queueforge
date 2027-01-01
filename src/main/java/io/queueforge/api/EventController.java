@@ -1,8 +1,10 @@
 package io.queueforge.api;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.queueforge.api.ApiExceptions.BadRequestException;
 import io.queueforge.api.ApiExceptions.PayloadTooLargeException;
 import io.queueforge.security.AuthenticatedApiKey;
@@ -30,10 +32,11 @@ public class EventController {
     private final EventService eventService;
     private final ObjectMapper strictMapper;
 
-    public EventController(EventService eventService, ObjectMapper objectMapper) {
+    public EventController(EventService eventService) {
         this.eventService = eventService;
-        this.strictMapper = objectMapper.copy()
-                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
+        this.strictMapper = JsonMapper.builder()
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .build();
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -51,7 +54,7 @@ public class EventController {
         JsonNode root;
         try {
             root = strictMapper.readTree(new String(bodyBytes, StandardCharsets.UTF_8));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new BadRequestException("Invalid JSON body");
         }
         if (root == null || !root.isObject()) {
@@ -59,7 +62,7 @@ public class EventController {
         }
 
         JsonNode eventTypeNode = root.get("event_type");
-        if (eventTypeNode == null || !eventTypeNode.isTextual()) {
+        if (eventTypeNode == null || !eventTypeNode.isString()) {
             throw new BadRequestException("event_type must be a string");
         }
         JsonNode payloadNode = root.get("payload");

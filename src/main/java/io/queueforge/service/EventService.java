@@ -1,8 +1,8 @@
 package io.queueforge.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.queueforge.api.ApiExceptions.BadRequestException;
 import io.queueforge.api.ApiExceptions.ConflictException;
 import io.queueforge.api.ApiExceptions.PayloadTooLargeException;
@@ -53,7 +53,7 @@ public class EventService {
         try {
             rawPayload = objectMapper.writeValueAsString(payloadNode);
             canonicalPayload = objectMapper.writeValueAsString(canonicalize(payloadNode));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new BadRequestException("Invalid JSON payload");
         }
 
@@ -119,7 +119,7 @@ public class EventService {
         String responseBody;
         try {
             responseBody = objectMapper.writeValueAsString(bodyMap);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize response", e);
         }
 
@@ -181,8 +181,8 @@ public class EventService {
         if (node.isBoolean()) {
             return node.booleanValue();
         }
-        if (node.isTextual()) {
-            return node.textValue();
+        if (node.isString()) {
+            return node.stringValue();
         }
         return null;
     }

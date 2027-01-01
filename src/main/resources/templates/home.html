@@ -31,7 +31,7 @@
           </div>
         </div>
 
-        <svg class="flow-svg flow-svg-desktop" viewBox="0 0 1040 420" role="img"
+        <svg class="flow-svg flow-svg-desktop" viewBox="0 0 1040 460" role="img"
              aria-label="Webhook delivery flow: Ingest API saves event to PostgreSQL queue, Worker Lease with Heartbeat sends HTTP POST. 2xx goes to Delivered. Failures under 5 attempts retry back into the queue. Open circuit breaker defers back into the queue without burning attempts. Only after 5 failed attempts does a message move to Dead-Letter Queue.">
           <defs>
             <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -48,92 +48,91 @@
             </marker>
           </defs>
 
-          <!-- Background wires -->
+          <!-- Background wires (strictly clear of all labels) -->
           <!-- Ingest -> Queue -->
-          <path class="flow-wire" d="M 186 176 L 236 176" marker-end="url(#arr-muted)"/>
+          <path class="flow-wire" d="M 162 194 L 236 194" marker-end="url(#arr-muted)"/>
           <!-- Queue -> Worker Lease -->
-          <path class="flow-wire" d="M 412 176 L 468 176" marker-end="url(#arr-muted)"/>
+          <path class="flow-wire" d="M 404 194 L 478 194" marker-end="url(#arr-muted)"/>
           <!-- Heartbeat <-> Worker Lease -->
-          <path class="flow-wire-hb" d="M 556 96 L 556 138" marker-start="url(#arr-muted)" marker-end="url(#arr-muted)"/>
+          <path class="flow-wire-hb" d="M 562 92 L 562 154" marker-start="url(#arr-muted)" marker-end="url(#arr-muted)"/>
           <!-- Worker Lease -> Delivered (2xx) -->
-          <path class="flow-wire" d="M 644 176 C 710 176, 730 98, 800 98" marker-end="url(#arr-ok)"/>
+          <path class="flow-wire" d="M 646 184 C 722 184, 738 109, 824 109" marker-end="url(#arr-ok)"/>
           <!-- Worker Lease -> Retry + Backoff (attempt < 5) -->
-          <path class="flow-wire" d="M 600 214 C 600 262, 560 282, 514 282" marker-end="url(#arr-warn)"/>
+          <path class="flow-wire" d="M 596 234 C 596 290, 568 323, 522 323" marker-end="url(#arr-warn)"/>
           <!-- Retry + Backoff -> BACK TO QUEUE -->
-          <path class="flow-wire" d="M 358 282 C 324 282, 324 246, 324 218" marker-end="url(#arr-warn)"/>
+          <path class="flow-wire" d="M 358 323 C 320 323, 320 278, 320 236" marker-end="url(#arr-warn)"/>
           <!-- Worker Lease -> Circuit Breaker (when OPEN) -->
-          <path class="flow-wire" d="M 512 138 C 480 86, 446 68, 412 68" marker-end="url(#arr-warn)"/>
+          <path class="flow-wire" d="M 520 154 C 500 94, 466 61, 404 61" marker-end="url(#arr-warn)"/>
           <!-- Circuit Breaker -> DEFERS BACK TO QUEUE -->
-          <path class="flow-wire" d="M 324 102 L 324 134" marker-end="url(#arr-warn)"/>
+          <path class="flow-wire" d="M 320 92 L 320 152" marker-end="url(#arr-warn)"/>
           <!-- Worker Lease -> DLQ (after 5 attempts) -->
-          <path class="flow-wire" d="M 644 196 C 716 196, 728 292, 800 292" marker-end="url(#arr-danger)"/>
-          <!-- DLQ manual replay -> BACK TO QUEUE -->
-          <path class="flow-wire flow-wire-replay" d="M 898 334 C 898 392, 274 392, 274 220" marker-end="url(#arr-muted)"/>
+          <path class="flow-wire" d="M 646 212 C 736 212, 742 323, 824 323" marker-end="url(#arr-danger)"/>
+          <!-- DLQ manual replay -> BACK TO QUEUE (flat bottom rail at y=416) -->
+          <path class="flow-wire flow-wire-replay" d="M 922 364 L 922 406 Q 922 416 912 416 L 280 416 Q 270 416 270 406 L 270 236" marker-end="url(#arr-muted)"/>
 
           <!-- Animated dashed flow overlays -->
-          <path class="flow-wire-anim" d="M 186 176 L 236 176"/>
-          <path class="flow-wire-anim" d="M 412 176 L 468 176"/>
-          <path class="flow-wire-ok" d="M 644 176 C 710 176, 730 98, 800 98"/>
-          <path class="flow-wire-warn" d="M 600 214 C 600 262, 560 282, 514 282"/>
-          <path class="flow-wire-warn" d="M 358 282 C 324 282, 324 246, 324 218"/>
-          <path class="flow-wire-warn" d="M 512 138 C 480 86, 446 68, 412 68"/>
-          <path class="flow-wire-warn" d="M 324 102 L 324 134"/>
-          <path class="flow-wire-danger" d="M 644 196 C 716 196, 728 292, 800 292"/>
+          <path class="flow-wire-anim" d="M 162 194 L 236 194"/>
+          <path class="flow-wire-anim" d="M 404 194 L 478 194"/>
+          <path class="flow-wire-ok" d="M 646 184 C 722 184, 738 109, 824 109"/>
+          <path class="flow-wire-warn" d="M 596 234 C 596 290, 568 323, 522 323"/>
+          <path class="flow-wire-warn" d="M 358 323 C 320 323, 320 278, 320 236"/>
+          <path class="flow-wire-warn" d="M 520 154 C 500 94, 466 61, 404 61"/>
+          <path class="flow-wire-warn" d="M 320 92 L 320 152"/>
+          <path class="flow-wire-danger" d="M 646 212 C 736 212, 742 323, 824 323"/>
 
-          <!-- Edge labels -->
-          <text class="flow-edge-ok" x="720" y="106" text-anchor="middle">2xx OK</text>
-          <text class="flow-edge-warn" x="598" y="266" text-anchor="start">Fail (try 1–4)</text>
-          <text class="flow-edge-warn" x="280" y="268" text-anchor="end">Back to queue</text>
-          <text class="flow-edge-warn" x="456" y="88" text-anchor="middle">OPEN</text>
-          <text class="flow-edge-warn" x="274" y="122" text-anchor="middle">defer (0 tries burned)</text>
-          <text class="flow-edge-danger" x="724" y="276" text-anchor="middle">After 5 fails</text>
-          <text class="flow-edge-muted" x="580" y="384" text-anchor="middle">Manual or bulk replay returns failed messages to the queue</text>
+          <!-- Edge labels (positioned clear of every wire and moving packet) -->
+          <text class="flow-edge-ok" x="728" y="92" text-anchor="middle">2xx OK</text>
+          <text class="flow-edge-warn" x="610" y="294" text-anchor="start">Fail (try 1–4)</text>
+          <text class="flow-edge-warn" x="256" y="286" text-anchor="end">Back to queue</text>
+          <text class="flow-edge-warn" x="448" y="48" text-anchor="middle">OPEN</text>
+          <text class="flow-edge-warn" x="304" y="126" text-anchor="end">defer (0 tries burned)</text>
+          <text class="flow-edge-danger" x="698" y="330" text-anchor="middle">After 5 fails</text>
+          <text class="flow-edge-muted" x="596" y="440" text-anchor="middle">Manual or bulk replay returns failed messages to the queue</text>
 
           <!-- Nodes -->
           <!-- 1. Circuit Breaker (Top, above Queue) -->
-          <rect class="flow-node-warn" x="236" y="36" width="176" height="62" rx="12"/>
-          <text class="flow-label" x="324" y="63" text-anchor="middle">Circuit Breaker</text>
-          <text class="flow-sub" x="324" y="82" text-anchor="middle">OPEN → defer w/ jitter</text>
+          <rect class="flow-node-warn" x="228" y="30" width="176" height="62" rx="12"/>
+          <text class="flow-label" x="316" y="57" text-anchor="middle">Circuit Breaker</text>
+          <text class="flow-sub" x="316" y="76" text-anchor="middle">OPEN → defer w/ jitter</text>
 
           <!-- 2. Heartbeat (Top, connected to Worker Lease) -->
-          <rect class="flow-node" x="476" y="36" width="160" height="60" rx="12"/>
-          <circle class="pulse-dot" cx="496" cy="54" r="4"/>
-          <text class="flow-label" x="560" y="62" text-anchor="middle">Heartbeat</text>
-          <text class="flow-sub" x="556" y="80" text-anchor="middle">extends lease TTL</text>
+          <rect class="flow-node" x="478" y="30" width="168" height="62" rx="12"/>
+          <text class="flow-label" x="562" y="57" text-anchor="middle">Heartbeat</text>
+          <text class="flow-sub" x="562" y="76" text-anchor="middle">extends lease TTL</text>
 
           <!-- 3. Ingest API -->
-          <rect class="flow-node" x="22" y="138" width="164" height="76" rx="12"/>
-          <text class="flow-label" x="104" y="169" text-anchor="middle">Ingest API</text>
-          <text class="flow-sub" x="104" y="189" text-anchor="middle">saves event once</text>
+          <rect class="flow-node" x="16" y="154" width="146" height="80" rx="12"/>
+          <text class="flow-label" x="89" y="187" text-anchor="middle">Ingest API</text>
+          <text class="flow-sub" x="89" y="207" text-anchor="middle">saves event once</text>
 
           <!-- 4. PostgreSQL Queue -->
-          <rect class="flow-node-accent" x="238" y="138" width="174" height="76" rx="12"/>
-          <text class="flow-label" x="325" y="169" text-anchor="middle">PostgreSQL Queue</text>
-          <text class="flow-sub" x="325" y="189" text-anchor="middle">PENDING outbox table</text>
+          <rect class="flow-node-accent" x="236" y="154" width="168" height="80" rx="12"/>
+          <text class="flow-label" x="320" y="187" text-anchor="middle">PostgreSQL Queue</text>
+          <text class="flow-sub" x="320" y="207" text-anchor="middle">PENDING outbox table</text>
 
           <!-- 5. Worker Lease -->
-          <rect class="flow-node" x="470" y="138" width="174" height="76" rx="12"/>
-          <text class="flow-label" x="557" y="169" text-anchor="middle">Worker Lease</text>
-          <text class="flow-sub" x="557" y="189" text-anchor="middle">signs &amp; sends HTTP POST</text>
+          <rect class="flow-node" x="478" y="154" width="168" height="80" rx="12"/>
+          <text class="flow-label" x="562" y="187" text-anchor="middle">Worker Lease</text>
+          <text class="flow-sub" x="562" y="207" text-anchor="middle">signs &amp; sends HTTP POST</text>
 
           <!-- 6. Delivered -->
-          <rect class="flow-node-ok" x="802" y="56" width="212" height="84" rx="12"/>
-          <text class="flow-label" x="908" y="92" text-anchor="middle">Delivered</text>
-          <text class="flow-sub" x="908" y="112" text-anchor="middle">receiver confirmed 2xx</text>
+          <rect class="flow-node-ok" x="824" y="68" width="196" height="82" rx="12"/>
+          <text class="flow-label" x="922" y="102" text-anchor="middle">Delivered</text>
+          <text class="flow-sub" x="922" y="122" text-anchor="middle">receiver confirmed 2xx</text>
 
           <!-- 7. Retry + Backoff -->
-          <rect class="flow-node-warn" x="358" y="250" width="156" height="64" rx="12"/>
-          <text class="flow-label" x="436" y="278" text-anchor="middle">Retry + Backoff</text>
-          <text class="flow-sub" x="436" y="297" text-anchor="middle">wait longer each try</text>
+          <rect class="flow-node-warn" x="358" y="292" width="164" height="62" rx="12"/>
+          <text class="flow-label" x="440" y="319" text-anchor="middle">Retry + Backoff</text>
+          <text class="flow-sub" x="440" y="338" text-anchor="middle">wait longer each try</text>
 
           <!-- 8. Dead-Letter Queue -->
-          <rect class="flow-node-danger" x="802" y="250" width="212" height="84" rx="12"/>
-          <text class="flow-label" x="908" y="286" text-anchor="middle">Dead-Letter Queue</text>
-          <text class="flow-sub" x="908" y="306" text-anchor="middle">full attempt history kept</text>
+          <rect class="flow-node-danger" x="824" y="282" width="196" height="82" rx="12"/>
+          <text class="flow-label" x="922" y="316" text-anchor="middle">Dead-Letter Queue</text>
+          <text class="flow-sub" x="922" y="336" text-anchor="middle">full attempt history kept</text>
 
-          <!-- Animated Story Packet: fails attempt 1 -> retries via queue -> succeeds 200 OK -->
+          <!-- Animated Story Packet: glides ONLY along open corridors between boxes (never covers box text) -->
           <g class="story-packet" aria-hidden="true">
-            <rect class="packet-pill" x="-30" y="-14" width="60" height="28" rx="14"/>
+            <rect class="packet-pill" x="-29" y="-12" width="58" height="24" rx="12"/>
             <text class="packet-txt" x="0" y="4" text-anchor="middle">msg #42</text>
           </g>
           <g class="story-badge story-badge-fail" aria-hidden="true">
@@ -147,7 +146,7 @@
         </svg>
 
         <!-- Readable Vertical Pipeline Diagram (Mobile <= 760px) -->
-        <svg class="flow-svg flow-svg-mobile" viewBox="0 0 360 720" role="img"
+        <svg class="flow-svg flow-svg-mobile" viewBox="0 0 360 712" role="img"
              aria-label="Vertical webhook delivery flow: Ingest API saves to PostgreSQL queue, Worker Lease connected to Heartbeat sends signed POST. 2xx delivers. Failures 1 to 4 retry back to queue. Circuit breaker OPEN defers back to queue without burning tries. Only after 5 failed attempts does it enter Dead-Letter Queue.">
           <defs>
             <marker id="m-arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -164,73 +163,74 @@
             </marker>
           </defs>
 
-          <!-- Wires -->
-          <path class="flow-wire" d="M 190 76 L 190 116" marker-end="url(#m-arr-muted)"/>
-          <path class="flow-wire" d="M 190 182 L 190 232" marker-end="url(#m-arr-muted)"/>
+          <!-- Wires routed completely outside boxes and clear of labels -->
+          <path class="flow-wire" d="M 192 72 L 192 122" marker-end="url(#m-arr-muted)"/>
+          <path class="flow-wire" d="M 192 184 L 192 238" marker-end="url(#m-arr-muted)"/>
           <!-- Heartbeat <-> Worker Lease -->
-          <path class="flow-wire-hb" d="M 276 266 L 290 266" marker-start="url(#m-arr-muted)" marker-end="url(#m-arr-muted)"/>
+          <path class="flow-wire-hb" d="M 276 272 L 292 272" marker-start="url(#m-arr-muted)" marker-end="url(#m-arr-muted)"/>
           <!-- Worker -> Circuit Breaker -> Queue (defer, 0 tries burned) -->
-          <path class="flow-wire" d="M 104 260 C 62 260, 62 242, 62 228" marker-end="url(#m-arr-warn)"/>
-          <path class="flow-wire" d="M 62 188 C 62 162, 80 156, 102 156" marker-end="url(#m-arr-warn)"/>
+          <path class="flow-wire" d="M 108 264 C 60 264, 60 248, 60 234" marker-end="url(#m-arr-warn)"/>
+          <path class="flow-wire" d="M 60 192 C 60 164, 80 158, 106 158" marker-end="url(#m-arr-warn)"/>
           <!-- Worker -> Delivered -->
-          <path class="flow-wire" d="M 190 302 L 190 374" marker-end="url(#m-arr-ok)"/>
-          <!-- Worker -> Retry -> Back to Queue -->
-          <path class="flow-wire" d="M 134 302 C 134 444, 134 466, 134 492" marker-end="url(#m-arr-warn)"/>
-          <path class="flow-wire" d="M 76 524 C 14 524, 14 136, 102 136" marker-end="url(#m-arr-warn)"/>
-          <!-- Worker -> DLQ (after 5 attempts) -->
-          <path class="flow-wire" d="M 250 302 C 304 360, 304 576, 236 612" marker-end="url(#m-arr-danger)"/>
+          <path class="flow-wire" d="M 192 304 L 192 382" marker-end="url(#m-arr-ok)"/>
+          <!-- Worker -> Retry (routed around Delivered on left corridor x=70) -->
+          <path class="flow-wire" d="M 108 290 L 82 290 Q 70 290 70 302 L 70 520 Q 70 532 82 532 L 90 532" marker-end="url(#m-arr-warn)"/>
+          <!-- Retry -> Back to Queue (outer-left rail x=14) -->
+          <path class="flow-wire" d="M 92 548 L 26 548 Q 14 548 14 536 L 14 152 Q 14 140 26 140 L 106 140" marker-end="url(#m-arr-warn)"/>
+          <!-- Worker -> DLQ (outer-right rail x=334, around Delivered & Retry) -->
+          <path class="flow-wire" d="M 254 304 L 254 328 Q 254 340 266 340 L 322 340 Q 334 340 334 352 L 334 646 Q 334 658 322 658 L 284 658" marker-end="url(#m-arr-danger)"/>
 
           <!-- Animated flow overlays -->
-          <path class="flow-wire-anim" d="M 190 76 L 190 116"/>
-          <path class="flow-wire-anim" d="M 190 182 L 190 232"/>
-          <path class="flow-wire-ok" d="M 190 302 L 190 374"/>
-          <path class="flow-wire-warn" d="M 76 524 C 14 524, 14 136, 102 136"/>
-          <path class="flow-wire-warn" d="M 104 260 C 62 260, 62 242, 62 228"/>
-          <path class="flow-wire-warn" d="M 62 188 C 62 162, 80 156, 102 156"/>
-          <path class="flow-wire-danger" d="M 250 302 C 304 360, 304 576, 236 612"/>
+          <path class="flow-wire-anim" d="M 192 72 L 192 122"/>
+          <path class="flow-wire-anim" d="M 192 184 L 192 238"/>
+          <path class="flow-wire-ok" d="M 192 304 L 192 382"/>
+          <path class="flow-wire-warn" d="M 108 290 L 82 290 Q 70 290 70 302 L 70 520 Q 70 532 82 532 L 90 532"/>
+          <path class="flow-wire-warn" d="M 92 548 L 26 548 Q 14 548 14 536 L 14 152 Q 14 140 26 140 L 106 140"/>
+          <path class="flow-wire-warn" d="M 108 264 C 60 264, 60 248, 60 234"/>
+          <path class="flow-wire-warn" d="M 60 192 C 60 164, 80 158, 106 158"/>
+          <path class="flow-wire-danger" d="M 254 304 L 254 328 Q 254 340 266 340 L 322 340 Q 334 340 334 352 L 334 646 Q 334 658 322 658 L 284 658"/>
 
-          <!-- Labels -->
-          <text class="flow-edge-ok" x="202" y="344" text-anchor="start">2xx OK</text>
-          <text class="flow-edge-warn" x="28" y="450" text-anchor="start">Retry 1–4</text>
-          <text class="flow-edge-danger" x="308" y="492" text-anchor="end">After 5 fails</text>
+          <!-- Labels (strictly clear of every wire and moving packet) -->
+          <text class="flow-edge-ok" x="224" y="348" text-anchor="start">2xx OK</text>
+          <text class="flow-edge-warn" x="82" y="482" text-anchor="start">Retry 1–4</text>
+          <text class="flow-edge-danger" x="324" y="482" text-anchor="end">After 5 fails</text>
 
           <!-- Nodes -->
-          <rect class="flow-node" x="104" y="18" width="172" height="58" rx="12"/>
-          <text class="flow-label" x="190" y="44" text-anchor="middle">1. Ingest API</text>
-          <text class="flow-sub" x="190" y="61" text-anchor="middle">saves event once</text>
+          <rect class="flow-node" x="108" y="16" width="168" height="56" rx="12"/>
+          <text class="flow-label" x="192" y="41" text-anchor="middle">1. Ingest API</text>
+          <text class="flow-sub" x="192" y="58" text-anchor="middle">saves event once</text>
 
-          <rect class="flow-node-accent" x="104" y="118" width="172" height="64" rx="12"/>
-          <text class="flow-label" x="190" y="147" text-anchor="middle">2. PostgreSQL Queue</text>
-          <text class="flow-sub" x="190" y="166" text-anchor="middle">PENDING outbox table</text>
+          <rect class="flow-node-accent" x="108" y="124" width="168" height="60" rx="12"/>
+          <text class="flow-label" x="192" y="151" text-anchor="middle">2. PostgreSQL Queue</text>
+          <text class="flow-sub" x="192" y="169" text-anchor="middle">PENDING outbox table</text>
 
-          <rect class="flow-node-warn" x="28" y="188" width="68" height="38" rx="8"/>
-          <text class="flow-label-sm" x="62" y="204" text-anchor="middle">Breaker</text>
-          <text class="flow-sub-sm" x="62" y="218" text-anchor="middle">OPEN→defer</text>
+          <rect class="flow-node-warn" x="24" y="192" width="72" height="40" rx="8"/>
+          <text class="flow-label-sm" x="60" y="209" text-anchor="middle">Breaker</text>
+          <text class="flow-sub-sm" x="60" y="223" text-anchor="middle">OPEN→defer</text>
 
-          <rect class="flow-node" x="104" y="234" width="172" height="68" rx="12"/>
-          <text class="flow-label" x="190" y="264" text-anchor="middle">3. Worker Lease</text>
-          <text class="flow-sub" x="190" y="283" text-anchor="middle">signs &amp; sends POST</text>
+          <rect class="flow-node" x="108" y="240" width="168" height="64" rx="12"/>
+          <text class="flow-label" x="192" y="268" text-anchor="middle">3. Worker Lease</text>
+          <text class="flow-sub" x="192" y="287" text-anchor="middle">signs &amp; sends POST</text>
 
-          <rect class="flow-node" x="292" y="238" width="62" height="56" rx="10"/>
-          <circle class="pulse-dot" cx="323" cy="254" r="3.5"/>
-          <text class="flow-sub" x="323" y="275" text-anchor="middle">TTL</text>
-          <text class="flow-sub" x="323" y="286" text-anchor="middle">beat</text>
+          <rect class="flow-node" x="294" y="244" width="58" height="56" rx="10"/>
+          <text class="flow-sub" x="323" y="269" text-anchor="middle">TTL</text>
+          <text class="flow-sub" x="323" y="282" text-anchor="middle">beat</text>
 
-          <rect class="flow-node-ok" x="106" y="376" width="168" height="62" rx="12"/>
-          <text class="flow-label" x="190" y="403" text-anchor="middle">Delivered</text>
-          <text class="flow-sub" x="190" y="421" text-anchor="middle">receiver confirmed 2xx</text>
+          <rect class="flow-node-ok" x="108" y="384" width="168" height="60" rx="12"/>
+          <text class="flow-label" x="192" y="411" text-anchor="middle">Delivered</text>
+          <text class="flow-sub" x="192" y="429" text-anchor="middle">receiver confirmed 2xx</text>
 
-          <rect class="flow-node-warn" x="76" y="494" width="176" height="60" rx="12"/>
-          <text class="flow-label" x="164" y="520" text-anchor="middle">Retry + Backoff</text>
-          <text class="flow-sub" x="164" y="538" text-anchor="middle">returns to queue (try 1–4)</text>
+          <rect class="flow-node-warn" x="92" y="506" width="176" height="58" rx="12"/>
+          <text class="flow-label" x="180" y="532" text-anchor="middle">Retry + Backoff</text>
+          <text class="flow-sub" x="180" y="549" text-anchor="middle">returns to queue (try 1–4)</text>
 
-          <rect class="flow-node-danger" x="96" y="614" width="188" height="72" rx="12"/>
-          <text class="flow-label" x="190" y="646" text-anchor="middle">Dead-Letter Queue</text>
-          <text class="flow-sub" x="190" y="665" text-anchor="middle">after 5 fails · replayable</text>
+          <rect class="flow-node-danger" x="96" y="624" width="186" height="68" rx="12"/>
+          <text class="flow-label" x="189" y="654" text-anchor="middle">Dead-Letter Queue</text>
+          <text class="flow-sub" x="189" y="672" text-anchor="middle">after 5 fails · replayable</text>
 
-          <!-- Vertical animated story indicator -->
+          <!-- Vertical animated story indicator (strictly inside open gaps, never covers box text) -->
           <g class="story-packet-mobile" aria-hidden="true">
-            <rect class="packet-pill" x="-26" y="-12" width="52" height="24" rx="12"/>
+            <rect class="packet-pill" x="-23" y="-10" width="46" height="20" rx="10"/>
             <text class="packet-txt" x="0" y="4" text-anchor="middle">#42</text>
           </g>
         </svg>
