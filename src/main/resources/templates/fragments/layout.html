@@ -22,14 +22,13 @@
         <path d="M25 21H14l3 3m-3-3 3-3" stroke="#eef2f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <span>QueueForge</span>
-      <span class="brand-tag">Beta</span>
     </a>
 
     <nav id="primary-nav" class="nav-links" aria-label="Primary navigation">
       <a class="nav-link" href="/" th:attr="aria-current=${currentPath == '/' ? 'page' : null}">Home</a>
       <a class="nav-link" href="/docs" th:attr="aria-current=${currentPath == '/docs' ? 'page' : null}">Docs</a>
       <a class="nav-link" href="/about" th:attr="aria-current=${currentPath == '/about' ? 'page' : null}">About</a>
-      <a class="nav-link" href="/admin">Admin</a>
+      <a class="nav-link" href="/admin" th:attr="aria-current=${currentPath.startsWith('/admin') ? 'page' : null}">Admin</a>
     </nav>
 
     <div class="nav-actions">
@@ -75,7 +74,7 @@
       <a href="/about">About</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
-      <a href="/login">Admin Sign In</a>
+      <a th:if="${!isAdminSignedIn}" href="/login">Admin Sign In</a>
     </div>
   </div>
 </footer>

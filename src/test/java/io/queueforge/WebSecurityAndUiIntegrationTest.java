@@ -109,8 +109,18 @@ class WebSecurityAndUiIntegrationTest {
                     .andReturn();
             String csp = res.getResponse().getHeader("Content-Security-Policy");
             assertThat(csp).contains("default-src 'self'").contains("script-src 'self'").doesNotContain("unsafe-inline");
+            String html = res.getResponse().getContentAsString();
+            assertThat(html).doesNotContain("delivery-pipeline.svg").doesNotContain("brand-tag");
+            if (path.equals("/")) {
+                assertThat(html)
+                        .contains("Webhooks that don't get lost when servers crash.")
+                        .contains("How it works")
+                        .contains("flow-svg-desktop")
+                        .contains("flow-svg-mobile")
+                        .contains("Admin Sign In");
+            }
             if (path.equals("/about") || path.equals("/privacy") || path.equals("/terms")) {
-                assertThat(res.getResponse().getContentAsString()).contains("independent student portfolio project");
+                assertThat(html).contains("independent student portfolio project");
             }
         }
 
@@ -148,9 +158,23 @@ class WebSecurityAndUiIntegrationTest {
 
         MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
-        mockMvc.perform(get("/admin").session(session))
+        MvcResult dashRes = mockMvc.perform(get("/admin").session(session))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Operations Dashboard")));
+                .andReturn();
+        String dashHtml = dashRes.getResponse().getContentAsString();
+        assertThat(dashHtml)
+                .contains("Operations Dashboard")
+                .contains("Delivery Status Breakdown")
+                .contains("status-bar-svg")
+                .contains("Recent Activity")
+                .contains("href=\"/admin\" aria-current=\"page\"")
+                .doesNotContain("Admin Sign In");
+
+        // Home page also hides Admin Sign In while signed in
+        String signedInHome = mockMvc.perform(get("/").session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(signedInHome).doesNotContain("Admin Sign In").contains("Open Admin Console");
 
         // Second consecutive login must also succeed (guards against eraseCredentials() mutating a shared UserDetails)
         mockMvc.perform(post("/login").with(csrf())

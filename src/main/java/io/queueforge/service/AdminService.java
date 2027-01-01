@@ -134,11 +134,41 @@ public class AdminService {
                 rs.getString("event_type")
         ));
 
+        List<RecentActivityRow> recentActivity = jdbcTemplate.query("""
+                SELECT da.id, da.delivery_id, da.attempt_number, da.http_status, da.error_message,
+                       da.latency_ms, da.attempted_at, d.status AS delivery_status,
+                       ak.name AS api_key_name, ev.event_type
+                FROM delivery_attempts da
+                JOIN deliveries d ON d.id = da.delivery_id
+                JOIN api_keys ak ON ak.id = d.api_key_id
+                JOIN events ev ON ev.id = d.event_id
+                ORDER BY da.attempted_at DESC, da.id DESC
+                LIMIT 12
+                """, (rs, rowNum) -> new RecentActivityRow(
+                rs.getObject("id", UUID.class),
+                rs.getObject("delivery_id", UUID.class),
+                rs.getInt("attempt_number"),
+                (Integer) rs.getObject("http_status"),
+                rs.getString("error_message"),
+                (Integer) rs.getObject("latency_ms"),
+                toInstant(rs.getTimestamp("attempted_at")),
+                rs.getString("delivery_status"),
+                rs.getString("api_key_name"),
+                rs.getString("event_type")
+        ));
+
+        long pending = asLong(counts.get("pending_count"));
+        long inFlight = asLong(counts.get("in_flight_count"));
+        long delivered = asLong(counts.get("delivered_count"));
+        long deadLetter = asLong(counts.get("dead_letter_count"));
+        long total = pending + inFlight + delivered + deadLetter;
+
         return new DashboardSummary(
-                asLong(counts.get("pending_count")),
-                asLong(counts.get("in_flight_count")),
-                asLong(counts.get("delivered_count")),
-                asLong(counts.get("dead_letter_count")),
+                pending,
+                inFlight,
+                delivered,
+                deadLetter,
+                total,
                 apiKeyCount == null ? 0L : apiKeyCount,
                 asLong(epCounts.get("total_endpoints")),
                 asLong(epCounts.get("active_endpoints")),
@@ -147,6 +177,7 @@ public class AdminService {
                 asLong(epCounts.get("half_open_count")),
                 asLong(epCounts.get("total_deferrals")),
                 activeLeases,
+                recentActivity,
                 listEndpoints(),
                 Instant.now()
         );
@@ -405,11 +436,26 @@ public class AdminService {
     ) {
     }
 
+    public record RecentActivityRow(
+            UUID attemptId,
+            UUID deliveryId,
+            int attemptNumber,
+            Integer httpStatus,
+            String errorMessage,
+            Integer latencyMs,
+            Instant attemptedAt,
+            String deliveryStatus,
+            String apiKeyName,
+            String eventType
+    ) {
+    }
+
     public record DashboardSummary(
             long pendingCount,
             long inFlightCount,
             long deliveredCount,
             long deadLetterCount,
+            long totalDeliveries,
             long activeApiKeys,
             long totalEndpoints,
             long activeEndpoints,
@@ -418,9 +464,29 @@ public class AdminService {
             long halfOpenCircuits,
             long totalDeferrals,
             List<ActiveLeaseRow> activeLeases,
+            List<RecentActivityRow> recentActivity,
             List<AdminEndpointView> endpoints,
             Instant generatedAt
     ) {
+        public double deliveredWidth() { return barWidth(deliveredCount); }
+        public double inFlightWidth() { return barWidth(inFlightCount); }
+        public double pendingWidth() { return barWidth(pendingCount); }
+        public double deadLetterWidth() { return barWidth(deadLetterCount); }
+        public double inFlightX() { return deliveredWidth(); }
+        public double pendingX() { return deliveredWidth() + inFlightWidth(); }
+        public double deadLetterX() { return deliveredWidth() + inFlightWidth() + pendingWidth(); }
+        public int deliveredPct() { return pct(deliveredCount); }
+        public int inFlightPct() { return pct(inFlightCount); }
+        public int pendingPct() { return pct(pendingCount); }
+        public int deadLetterPct() { return pct(deadLetterCount); }
+
+        private double barWidth(long count) {
+            return totalDeliveries == 0 ? 0.0 : (count * 600.0) / totalDeliveries;
+        }
+
+        private int pct(long count) {
+            return totalDeliveries == 0 ? 0 : (int) Math.round((count * 100.0) / totalDeliveries);
+        }
     }
 
     public record BulkReplayResult(int replayedCount, int skippedCount) {

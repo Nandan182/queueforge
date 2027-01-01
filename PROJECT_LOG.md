@@ -31,7 +31,7 @@
 - Scoped `GlobalExceptionHandler` to `io.queueforge.api` so web UI 404s render HTML instead of JSON.
 - Removed all 31 inline `style=` attributes to satisfy strict `style-src 'self'` CSP, fixed `main { flex: 1 }` stretching `.auth-card` on `login`/`404`, nudged SVG pulsing dot spacing, and switched `.break-all` to `overflow-wrap: anywhere; word-break: break-word`.
 
-### Verified Results
+### Verified Results (Initial Stage 3)
 - `./mvnw -B verify`: **49 passed, 0 failed, 0 errors, 0 skipped**.
   - `ApiAndMultiTenancyIntegrationTest`: 5 passed
   - `SsrfAndHmacSecurityTest`: 31 passed
@@ -41,6 +41,18 @@
   - `ChaosCrashRecoveryIT`: 1 passed (`recoveryElapsedMs=1710`, `killedLeases=4`, `uniqueEvents=12`, `dedupedDuplicates=4`, `rejected=0`)
 - Playwright Chromium screenshots captured locally over private port forward `127.0.0.1:18080`: **39 PNGs** (13 pages × `dark`, `light`, `mobile` `390x844`) saved to gitignored `screenshots/`. Zero CSP errors, zero JS page errors, zero horizontal overflow (only expected 404 console resource message on `/does-not-exist-preview`). Visually inspected dark, light, and mobile screenshots.
 - Cleaned up demo app, ephemeral `/tmp/qf_demo_admin_pw`, and Docker Compose smoke DB.
+
+## 2027-01-01 — Stage 3 Review Fixes Complete
+- **Home diagram corrected to match code:** Circuit breaker `OPEN` now routes back to the `PostgreSQL Queue` (`defer (0 tries burned)`), not DLQ; `Retry + Backoff` returns to the queue for attempts 1–4; `Dead-Letter Queue` is reached only after 5 failed attempts; `Heartbeat` is wired bidirectionally to `Worker Lease`.
+- **Plain-English hero & structure:** Updated headline (`"Webhooks that don't get lost when servers crash."`) and subtitle, added 3-step `"How it works"` section, moved technical cards lower into `"Under the hood"`, and removed `"delivery-pipeline.svg"` and `"BETA"` badge.
+- **Larger responsive animated diagram:** Built large desktop horizontal SVG (`flow-svg-desktop`, `viewBox="0 0 1040 420"`) with animated `msg #42` fail (`500 · retry`) -> retry via queue -> succeed (`200 · done`) packet, plus readable vertical mobile SVG (`flow-svg-mobile`, `viewBox="0 0 360 720"`) including the `Breaker (OPEN→defer)` node and `TTL beat` box. Added `@media (prefers-reduced-motion: reduce)` handling, `-2s` animation offset so the story packet is visible on load, and `var(--accent-fg)` badge text for contrast in both themes.
+- **Dashboard & nav polish:** Removed duplicate badges on stat cards (single colored dot + label), added CSP-safe SVG `"Delivery Status Breakdown"` stacked bar chart + legend (updated by the 3s live poller via safe DOM APIs), added `"Recent Activity"` table (latest 12 `delivery_attempts`), stacked `Active Worker Leases` and `Recent Activity` full-width to eliminate empty stretched whitespace, highlighted `Admin` in top nav via `aria-current="page"`, and hid `"Admin Sign In"` across layout/CTA when `isAdminSignedIn` is true.
+- **Dev-only sample seeder:** Added `DevSampleDataSeeder` (`@Profile("dev")`, `@ConditionalOnProperty(name = "app.dev.seed-sample-data", havingValue = "true")`, guards against `test`/`prod` profiles, idempotent empty-table check, static SQL only). Seeds 50 deliveries (`33` `DELIVERED`, `8` `DEAD_LETTER`, `7` `PENDING`, `2` `IN_FLIGHT`) and 69 attempts across 3 API keys and 4 endpoints (`CLOSED`, `OPEN` with 19 deferrals, `HALF_OPEN` with 6 deferrals, `INACTIVE`).
+- **CSP & test checks:** `0` inline `style=` attributes, `0` `th:utext` occurrences, strict `default-src 'self'; script-src 'self'; style-src 'self'` headers retained. Expanded `WebSecurityAndUiIntegrationTest` to assert copy, diagram presence, nav highlight, hidden sign-in state, chart, and activity panel.
+- **Verified results (post-polish):**
+  - `./mvnw -B verify`: **49 passed, 0 failed, 0 errors, 0 skipped** (`WorkerEngineIntegrationTest`: 5, `StartupValidatorAndCryptoTest`: 2, `SsrfAndHmacSecurityTest`: 31, `ApiAndMultiTenancyIntegrationTest`: 5, `WebSecurityAndUiIntegrationTest`: 5, `ChaosCrashRecoveryIT`: 1 — `killedLeases=4`, `totalEvents=12`, `uniqueEvents=12`, `totalHttpRequests=16`, `dedupedDuplicates=4`, `rejected=0`, `recoveryElapsedMs=6406`).
+  - Playwright Chromium screenshots re-captured over private port forward `127.0.0.1:18080`: **39 PNGs** saved to gitignored `screenshots/` (zero CSP errors, zero JS page errors, zero horizontal overflow; only expected 404 resource log on `/does-not-exist-preview`). Visually inspected `dark`/`light`/`mobile` for `home` and `admin-dashboard`, plus `dark` `admin-deliveries`, `admin-dlq`, and `admin-endpoints`.
+  - Cleaned up demo app process, ephemeral password file, log file, and Docker Compose DB (`0` containers left running).
 
 ### Pending (Stage 4 — waiting for explicit OK)
 - Run free security scanners (`gitleaks`, `OSV-Scanner`, `Semgrep` CE, `OWASP ZAP` baseline) locally/in Docker, fix valid findings, re-scan.

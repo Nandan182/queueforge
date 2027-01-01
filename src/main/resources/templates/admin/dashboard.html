@@ -12,7 +12,7 @@
     <div class="admin-head">
       <div>
         <h1>Operations Dashboard</h1>
-        <p>Live cross-tenant delivery counts, active worker leases, and endpoint circuit breaker state.</p>
+        <p>Live cross-tenant delivery counts, status breakdown, worker leases, and recent activity.</p>
       </div>
       <div class="action-row">
         <span class="live-pill" aria-live="polite">
@@ -25,74 +25,162 @@
 
     <div th:replace="~{fragments/layout :: flashBanners}"></div>
 
+    <!-- Single clean label per card (no duplicate badges) -->
     <section class="stats-grid" aria-label="Delivery status counts">
       <div class="stat-card">
-        <div class="stat-label"><span>Pending</span><span class="badge badge-warn">PENDING</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-warn" aria-hidden="true"></span>Pending</span></div>
         <div id="stat-pending" class="stat-value mono" th:text="${summary.pendingCount()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>In-Flight</span><span class="badge badge-info">IN_FLIGHT</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-info" aria-hidden="true"></span>In-Flight</span></div>
         <div id="stat-in-flight" class="stat-value mono" th:text="${summary.inFlightCount()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>Delivered</span><span class="badge badge-ok">DELIVERED</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-ok" aria-hidden="true"></span>Delivered</span></div>
         <div id="stat-delivered" class="stat-value mono" th:text="${summary.deliveredCount()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>Dead-Letter</span><span class="badge badge-danger">DEAD_LETTER</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-danger" aria-hidden="true"></span>Dead-Letter</span></div>
         <div id="stat-dead-letter" class="stat-value mono" th:text="${summary.deadLetterCount()}">0</div>
       </div>
     </section>
 
     <section class="stats-grid" aria-label="Circuit breaker summary">
       <div class="stat-card">
-        <div class="stat-label"><span>Closed Circuits</span><span class="badge badge-ok">CLOSED</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-ok" aria-hidden="true"></span>Closed Circuits</span></div>
         <div id="stat-closed" class="stat-value mono" th:text="${summary.closedCircuits()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>Half-Open Probes</span><span class="badge badge-info">HALF_OPEN</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-info" aria-hidden="true"></span>Half-Open Probes</span></div>
         <div id="stat-half-open" class="stat-value mono" th:text="${summary.halfOpenCircuits()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>Open Circuits</span><span class="badge badge-danger">OPEN</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-danger" aria-hidden="true"></span>Open Circuits</span></div>
         <div id="stat-open" class="stat-value mono" th:text="${summary.openCircuits()}">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>Circuit Deferrals</span><span class="badge badge-muted">SAVED</span></div>
+        <div class="stat-label"><span class="stat-indicator"><span class="status-dot dot-muted" aria-hidden="true"></span>Circuit Deferrals</span></div>
         <div id="stat-deferrals" class="stat-value mono" th:text="${summary.totalDeferrals()}">0</div>
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="leases-heading">
+    <!-- Delivery Status Chart (CSP-safe SVG, zero inline styles) -->
+    <section class="panel" aria-labelledby="status-chart-heading">
       <div class="panel-head">
-        <h2 id="leases-heading">Active Worker Leases</h2>
-        <a href="/admin/deliveries?status=IN_FLIGHT" class="link-accent text-sm">View all in-flight</a>
+        <h2 id="status-chart-heading">Delivery Status Breakdown</h2>
+        <span id="chart-total-label" class="mono text-xs muted" th:text="${summary.totalDeliveries() + ' total deliveries'}">0 total deliveries</span>
       </div>
-      <div id="active-leases-wrap" class="table-scroll" th:hidden="${#lists.isEmpty(summary.activeLeases())}">
-        <table>
-          <thead>
-            <tr>
-              <th>Event</th>
-              <th>API Key</th>
-              <th>Worker ID</th>
-              <th>Attempt</th>
-              <th>Lease Expires</th>
-            </tr>
-          </thead>
-          <tbody id="active-leases-tbody">
-            <tr th:each="lease : ${summary.activeLeases()}">
-              <td><a class="mono link-accent" th:href="@{/admin/deliveries/{id}(id=${lease.deliveryId()})}" th:text="${lease.eventType()}">event</a></td>
-              <td th:text="${lease.apiKeyName()}">key</td>
-              <td class="mono text-xs" th:text="${lease.workerId() != null ? lease.workerId() : '—'}">worker</td>
-              <td class="mono" th:text="${lease.attemptCount() + ' / ' + lease.maxAttempts()}">1 / 5</td>
-              <td class="mono text-xs" th:text="${lease.leaseExpiresAt() != null ? lease.leaseExpiresAt() : '—'}">—</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="panel-body">
+        <div id="status-chart-empty" class="empty-state" th:hidden="${summary.totalDeliveries() > 0}">
+          <strong>No deliveries to chart yet</strong>
+          Ingest an event to see the live status distribution.
+        </div>
+        <div id="status-chart-content" th:hidden="${summary.totalDeliveries() == 0}">
+          <svg class="status-bar-svg" viewBox="0 0 600 28" preserveAspectRatio="none" role="img"
+               aria-label="Stacked delivery status distribution bar">
+            <rect class="bar-track" x="0" y="0" width="600" height="28" rx="6"/>
+            <rect id="bar-delivered" class="bar-ok" x="0" y="0" height="28" th:attr="width=${summary.deliveredWidth()}"/>
+            <rect id="bar-in-flight" class="bar-info" y="0" height="28" th:attr="x=${summary.inFlightX()},width=${summary.inFlightWidth()}"/>
+            <rect id="bar-pending" class="bar-warn" y="0" height="28" th:attr="x=${summary.pendingX()},width=${summary.pendingWidth()}"/>
+            <rect id="bar-dead-letter" class="bar-danger" y="0" height="28" th:attr="x=${summary.deadLetterX()},width=${summary.deadLetterWidth()}"/>
+          </svg>
+
+          <div class="chart-legend">
+            <div class="chart-legend-item">
+              <span class="status-dot dot-ok" aria-hidden="true"></span>
+              <span class="text-sm">Delivered</span>
+              <strong id="chart-delivered-val" class="mono text-sm" th:text="${summary.deliveredCount() + ' (' + summary.deliveredPct() + '%)'}">0 (0%)</strong>
+            </div>
+            <div class="chart-legend-item">
+              <span class="status-dot dot-info" aria-hidden="true"></span>
+              <span class="text-sm">In-Flight</span>
+              <strong id="chart-in-flight-val" class="mono text-sm" th:text="${summary.inFlightCount() + ' (' + summary.inFlightPct() + '%)'}">0 (0%)</strong>
+            </div>
+            <div class="chart-legend-item">
+              <span class="status-dot dot-warn" aria-hidden="true"></span>
+              <span class="text-sm">Pending</span>
+              <strong id="chart-pending-val" class="mono text-sm" th:text="${summary.pendingCount() + ' (' + summary.pendingPct() + '%)'}">0 (0%)</strong>
+            </div>
+            <div class="chart-legend-item">
+              <span class="status-dot dot-danger" aria-hidden="true"></span>
+              <span class="text-sm">Dead-Letter</span>
+              <strong id="chart-dead-letter-val" class="mono text-sm" th:text="${summary.deadLetterCount() + ' (' + summary.deadLetterPct() + '%)'}">0 (0%)</strong>
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="active-leases-empty" class="empty-state" th:hidden="${!#lists.isEmpty(summary.activeLeases())}">
-        <strong>No active worker leases right now</strong>
-        Deliveries appear here while a worker holds an active lease token.
+    </section>
+
+    <!-- Active Worker Leases -->
+    <section class="panel" aria-labelledby="leases-heading">
+        <div class="panel-head">
+          <h2 id="leases-heading">Active Worker Leases</h2>
+          <a href="/admin/deliveries?status=IN_FLIGHT" class="link-accent text-sm">View all</a>
+        </div>
+        <div id="active-leases-wrap" class="table-scroll" th:hidden="${#lists.isEmpty(summary.activeLeases())}">
+          <table>
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>API Key</th>
+                <th>Worker</th>
+                <th>Attempt</th>
+              </tr>
+            </thead>
+            <tbody id="active-leases-tbody">
+              <tr th:each="lease : ${summary.activeLeases()}">
+                <td><a class="mono link-accent text-xs" th:href="@{/admin/deliveries/{id}(id=${lease.deliveryId()})}" th:text="${lease.eventType()}">event</a></td>
+                <td class="text-xs" th:text="${lease.apiKeyName()}">key</td>
+                <td class="mono text-xs break-all" th:text="${lease.workerId() != null ? lease.workerId() : '—'}">worker</td>
+                <td class="mono text-xs" th:text="${lease.attemptCount() + ' / ' + lease.maxAttempts()}">1 / 5</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="active-leases-empty" class="empty-state" th:hidden="${!#lists.isEmpty(summary.activeLeases())}">
+          <strong>No active worker leases right now</strong>
+          Deliveries appear here while a worker holds a live lease token.
+        </div>
+      </section>
+
+    <!-- Recent Activity -->
+    <section class="panel" aria-labelledby="activity-heading">
+        <div class="panel-head">
+          <h2 id="activity-heading">Recent Activity</h2>
+          <a href="/admin/deliveries" class="link-accent text-sm">All deliveries</a>
+        </div>
+        <div id="recent-activity-wrap" class="table-scroll" th:hidden="${#lists.isEmpty(summary.recentActivity())}">
+          <table>
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>API Key</th>
+                <th>Result</th>
+                <th>Latency</th>
+              </tr>
+            </thead>
+            <tbody id="recent-activity-tbody">
+              <tr th:each="act : ${summary.recentActivity()}">
+                <td>
+                  <a class="mono link-accent text-xs" th:href="@{/admin/deliveries/{id}(id=${act.deliveryId()})}" th:text="${act.eventType()}">event</a>
+                  <div class="mono faint text-xs" th:text="${'try #' + act.attemptNumber()}">try #1</div>
+                </td>
+                <td class="text-xs" th:text="${act.apiKeyName()}">key</td>
+                <td>
+                  <span th:if="${act.httpStatus() != null and act.httpStatus() >= 200 and act.httpStatus() < 300}"
+                        class="badge badge-ok" th:text="${'HTTP ' + act.httpStatus()}">HTTP 200</span>
+                  <span th:if="${act.httpStatus() != null and (act.httpStatus() < 200 or act.httpStatus() >= 300)}"
+                        class="badge badge-danger" th:text="${'HTTP ' + act.httpStatus()}">HTTP 500</span>
+                  <span th:if="${act.httpStatus() == null}" class="badge badge-danger">TIMEOUT / ERR</span>
+                </td>
+                <td class="mono text-xs muted" th:text="${act.latencyMs() != null ? act.latencyMs() + ' ms' : '—'}">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      <div id="recent-activity-empty" class="empty-state" th:hidden="${!#lists.isEmpty(summary.recentActivity())}">
+        <strong>No recent attempts yet</strong>
+        Outbound delivery attempts will stream in here automatically.
       </div>
     </section>
 

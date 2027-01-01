@@ -80,6 +80,13 @@
       if (el) el.textContent = String(val);
     }
 
+    function setRect(id, x, w) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.setAttribute("x", String(x));
+      el.setAttribute("width", String(w));
+    }
+
     function createBadge(text, cls) {
       var span = document.createElement("span");
       span.className = "badge " + cls;
@@ -91,6 +98,37 @@
       if (state === "CLOSED") return "badge-ok";
       if (state === "HALF_OPEN") return "badge-info";
       return "badge-danger";
+    }
+
+    function updateStatusChart(data) {
+      var empty = document.getElementById("status-chart-empty");
+      var content = document.getElementById("status-chart-content");
+      var total = (data.delivered_count || 0) + (data.in_flight_count || 0)
+        + (data.pending_count || 0) + (data.dead_letter_count || 0);
+      setText("chart-total-label", total + " total deliveries");
+      if (!empty || !content) return;
+      if (total === 0) {
+        empty.hidden = false;
+        content.hidden = true;
+        return;
+      }
+      empty.hidden = true;
+      content.hidden = false;
+
+      var wDel = (data.delivered_count * 600) / total;
+      var wInf = (data.in_flight_count * 600) / total;
+      var wPen = (data.pending_count * 600) / total;
+      var wDlq = (data.dead_letter_count * 600) / total;
+
+      setRect("bar-delivered", 0, wDel);
+      setRect("bar-in-flight", wDel, wInf);
+      setRect("bar-pending", wDel + wInf, wPen);
+      setRect("bar-dead-letter", wDel + wInf + wPen, wDlq);
+
+      setText("chart-delivered-val", data.delivered_count + " (" + Math.round((data.delivered_count * 100) / total) + "%)");
+      setText("chart-in-flight-val", data.in_flight_count + " (" + Math.round((data.in_flight_count * 100) / total) + "%)");
+      setText("chart-pending-val", data.pending_count + " (" + Math.round((data.pending_count * 100) / total) + "%)");
+      setText("chart-dead-letter-val", data.dead_letter_count + " (" + Math.round((data.dead_letter_count * 100) / total) + "%)");
     }
 
     function renderLeases(leases) {
@@ -111,30 +149,78 @@
 
         var tdEvent = document.createElement("td");
         var link = document.createElement("a");
-        link.className = "mono link-accent";
+        link.className = "mono link-accent text-xs";
         link.href = "/admin/deliveries/" + encodeURIComponent(l.delivery_id || "");
         link.textContent = l.event_type || "event";
         tdEvent.appendChild(link);
         tr.appendChild(tdEvent);
 
         var tdKey = document.createElement("td");
+        tdKey.className = "text-xs";
         tdKey.textContent = l.api_key_name || "";
         tr.appendChild(tdKey);
 
         var tdWorker = document.createElement("td");
-        tdWorker.className = "mono text-xs";
+        tdWorker.className = "mono text-xs break-all";
         tdWorker.textContent = l.worker_id || "—";
         tr.appendChild(tdWorker);
 
         var tdAttempt = document.createElement("td");
-        tdAttempt.className = "mono";
+        tdAttempt.className = "mono text-xs";
         tdAttempt.textContent = (l.attempt_count || 0) + " / " + (l.max_attempts || 5);
         tr.appendChild(tdAttempt);
 
-        var tdExpires = document.createElement("td");
-        tdExpires.className = "mono text-xs";
-        tdExpires.textContent = l.lease_expires_at ? new Date(l.lease_expires_at).toLocaleTimeString() : "—";
-        tr.appendChild(tdExpires);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderRecentActivity(items) {
+      var tbody = document.getElementById("recent-activity-tbody");
+      var empty = document.getElementById("recent-activity-empty");
+      var wrap = document.getElementById("recent-activity-wrap");
+      if (!tbody || !empty || !wrap) return;
+      while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+      if (!items || items.length === 0) {
+        wrap.hidden = true;
+        empty.hidden = false;
+        return;
+      }
+      wrap.hidden = false;
+      empty.hidden = true;
+      items.forEach(function (act) {
+        var tr = document.createElement("tr");
+
+        var tdEvent = document.createElement("td");
+        var link = document.createElement("a");
+        link.className = "mono link-accent text-xs";
+        link.href = "/admin/deliveries/" + encodeURIComponent(act.delivery_id || "");
+        link.textContent = act.event_type || "event";
+        var sub = document.createElement("div");
+        sub.className = "mono faint text-xs";
+        sub.textContent = "try #" + (act.attempt_number || 1);
+        tdEvent.appendChild(link);
+        tdEvent.appendChild(sub);
+        tr.appendChild(tdEvent);
+
+        var tdKey = document.createElement("td");
+        tdKey.className = "text-xs";
+        tdKey.textContent = act.api_key_name || "";
+        tr.appendChild(tdKey);
+
+        var tdResult = document.createElement("td");
+        if (act.http_status != null && act.http_status >= 200 && act.http_status < 300) {
+          tdResult.appendChild(createBadge("HTTP " + act.http_status, "badge-ok"));
+        } else if (act.http_status != null) {
+          tdResult.appendChild(createBadge("HTTP " + act.http_status, "badge-danger"));
+        } else {
+          tdResult.appendChild(createBadge("TIMEOUT / ERR", "badge-danger"));
+        }
+        tr.appendChild(tdResult);
+
+        var tdLat = document.createElement("td");
+        tdLat.className = "mono text-xs muted";
+        tdLat.textContent = act.latency_ms != null ? act.latency_ms + " ms" : "—";
+        tr.appendChild(tdLat);
 
         tbody.appendChild(tr);
       });
@@ -210,7 +296,9 @@
           setText("stat-open", data.open_circuits);
           setText("stat-half-open", data.half_open_circuits);
           setText("stat-deferrals", data.total_deferrals);
+          updateStatusChart(data);
           renderLeases(data.active_leases);
+          renderRecentActivity(data.recent_activity);
           renderCircuits(data.endpoints);
           if (statusEl) {
             statusEl.textContent = "Live · Updated " + new Date().toLocaleTimeString();
