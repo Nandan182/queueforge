@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: queueforge
+  datasource:
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:16}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 10000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      fail-on-unknown-properties: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+  tomcat:
+    max-swallow-size: 73728
+
+app:
+  role: all
+  security:
+    master-key: ${QUEUEFORGE_MASTER_KEY:}
+    admin-password-hash: ${QUEUEFORGE_ADMIN_PASSWORD_HASH:}
+    allow-dev-loopback-http: false
+  worker:
+    enabled: true
+    concurrency: 8
+    lease-seconds: 30
+    poll-interval-ms: 200
+    max-attempts: 5
+    base-retry-delay-ms: 1000
+    max-retry-delay-ms: 60000
+    connect-timeout-ms: 3000
+    read-timeout-ms: 10000
+    max-response-bytes: 65536
+    circuit:
+      failure-threshold: 5
+      base-cooldown-ms: 15000
+      max-cooldown-ms: 300000
+  receiver:
+    signing-secret: ${QUEUEFORGE_RECEIVER_SECRET:}
+    max-timestamp-skew-seconds: 300
