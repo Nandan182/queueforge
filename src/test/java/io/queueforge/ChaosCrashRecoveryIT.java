@@ -224,16 +224,28 @@ class ChaosCrashRecoveryIT {
                 }
             }
 
-            JsonNode rxStatus = MAPPER.readTree(HTTP.send(
-                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + receiverPort + "/receiver/status"))
-                            .GET().build(),
-                    HttpResponse.BodyHandlers.ofString()
-            ).body());
-
-            int uniqueEvents = rxStatus.get("unique_events").asInt();
-            int totalRequests = rxStatus.get("total_requests").asInt();
-            int duplicateRequests = rxStatus.get("duplicate_requests").asInt();
-            int rejectedRequests = rxStatus.get("rejected_requests").asInt();
+            // Wait for any orphaned SLOW receiver requests from SIGKILLed Worker A to wake up and finish dedup accounting
+            JsonNode rxStatus = null;
+            int uniqueEvents = 0;
+            int totalRequests = 0;
+            int duplicateRequests = 0;
+            int rejectedRequests = 0;
+            long dedupDeadline = System.currentTimeMillis() + 25_000L;
+            while (System.currentTimeMillis() < dedupDeadline) {
+                rxStatus = MAPPER.readTree(HTTP.send(
+                        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + receiverPort + "/receiver/status"))
+                                .GET().build(),
+                        HttpResponse.BodyHandlers.ofString()
+                ).body());
+                uniqueEvents = rxStatus.get("unique_events").asInt();
+                totalRequests = rxStatus.get("total_requests").asInt();
+                duplicateRequests = rxStatus.get("duplicate_requests").asInt();
+                rejectedRequests = rxStatus.get("rejected_requests").asInt();
+                if (uniqueEvents == totalEvents && duplicateRequests == totalRequests - totalEvents) {
+                    break;
+                }
+                Thread.sleep(250);
+            }
 
             assertThat(uniqueEvents).isEqualTo(totalEvents);
             assertThat(rejectedRequests).isZero();
