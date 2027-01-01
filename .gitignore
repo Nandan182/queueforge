@@ -8,9 +8,10 @@
 *.jks
 *.keystore
 
-# Local specification & threat model
+# Local specification, threat model & screenshots
 SPEC.md
 threat-model/
+screenshots/
 
 # Build output
 target/

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Demo Receiver')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<div class="admin-shell">
+  <aside th:replace="~{fragments/layout :: adminSidebar}"></aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="admin-head">
+      <div>
+        <h1>Demo Receiver Panel</h1>
+        <p>Available only when the <code>dev</code> profile (or <code>--app.role=receiver</code>) is active. Verifies HMAC signatures and deduplicates by event ID.</p>
+      </div>
+      <form method="post" th:action="@{/admin/receiver/reset}" class="inline-form">
+        <button type="submit" class="btn btn-secondary btn-sm">Reset Receipts &amp; Mode</button>
+      </form>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flashBanners}"></div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label"><span>Receiver Mode</span>
+          <span th:if="${status.mode == 'SUCCEED'}" class="badge badge-ok">SUCCEED</span>
+          <span th:if="${status.mode == 'FAIL'}" class="badge badge-danger">FAIL</span>
+          <span th:if="${status.mode == 'SLOW'}" class="badge badge-info">SLOW</span>
+          <span th:if="${status.mode == 'FLAKY'}" class="badge badge-warn">FLAKY</span>
+        </div>
+        <div class="stat-value mono stat-value-sm" th:text="${status.mode}">SUCCEED</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Unique Events</span><span class="badge badge-ok">DEDUPED</span></div>
+        <div class="stat-value mono" th:text="${status.unique_events}">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Duplicates Ignored</span><span class="badge badge-warn">DUPES</span></div>
+        <div class="stat-value mono" th:text="${status.duplicate_requests}">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Signature Rejected</span><span class="badge badge-danger">401</span></div>
+        <div class="stat-value mono" th:text="${status.rejected_requests}">0</div>
+      </div>
+    </section>
+
+    <div class="grid-2 mb-md">
+      <section class="panel mb-0">
+        <div class="panel-head"><h2>Runtime Mode Control</h2></div>
+        <div class="panel-body">
+          <form method="post" th:action="@{/admin/receiver/mode}">
+            <div class="field">
+              <label for="rx-mode">Mode</label>
+              <select id="rx-mode" name="mode" class="select">
+                <option value="SUCCEED" th:selected="${status.mode == 'SUCCEED'}">SUCCEED (HTTP 200)</option>
+                <option value="FAIL" th:selected="${status.mode == 'FAIL'}">FAIL (HTTP 500)</option>
+                <option value="SLOW" th:selected="${status.mode == 'SLOW'}">SLOW (configurable delay)</option>
+                <option value="FLAKY" th:selected="${status.mode == 'FLAKY'}">FLAKY (fail N times then 200)</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="rx-delay">SLOW delay (ms)</label>
+                <input id="rx-delay" name="delay_ms" type="number" min="0" max="30000" class="input mono" th:value="${status.delay_ms}">
+              </div>
+              <div class="field">
+                <label for="rx-fail">FLAKY fail count</label>
+                <input id="rx-fail" name="fail_count" type="number" min="0" max="100" class="input mono" th:value="${status.flaky_failures_remaining}">
+              </div>
+            </div>
+            <div class="field">
+              <label for="rx-secret">Signing Secret (optional)</label>
+              <input id="rx-secret" name="signing_secret" type="password" class="input mono" placeholder="Leave blank to keep current">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Update Mode</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel mb-0">
+        <div class="panel-head"><h2>Send Test Event</h2></div>
+        <div class="panel-body">
+          <div th:if="${#lists.isEmpty(apiKeys)}" class="empty-state">
+            <strong>No API keys available</strong>
+            Create an API key via CLI to send test events.
+          </div>
+          <form th:if="${!#lists.isEmpty(apiKeys)}" method="post" th:action="@{/admin/receiver/send-test}">
+            <div class="field">
+              <label for="test-key">API Key</label>
+              <select id="test-key" name="api_key_id" class="select" required>
+                <option th:each="k : ${apiKeys}" th:if="${k.active()}" th:value="${k.id()}"
+                        th:text="${k.name() + ' (' + k.keyPrefix() + ')'}"></option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="test-type">Event Type</label>
+              <input id="test-type" name="event_type" type="text" class="input mono" value="demo.test" required>
+            </div>
+            <div class="field">
+              <label for="test-payload">JSON Payload</label>
+              <textarea id="test-payload" name="payload_json" class="textarea">{"source":"admin-panel","message":"hello"}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Queue Signed Event</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Deduplicated Receipts</h2>
+        <span class="mono text-xs muted" th:text="${'total_requests=' + status.total_requests}">total_requests=0</span>
+      </div>
+      <div class="table-scroll" th:if="${!#lists.isEmpty(status.receipts)}">
+        <table>
+          <thead>
+            <tr>
+              <th>Event ID</th>
+              <th>Received At</th>
+              <th>Payload</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="r : ${status.receipts}">
+              <td class="mono text-xs break-all" th:text="${r.eventId()}">id</td>
+              <td class="mono text-xs" th:text="${r.receivedAt()}">time</td>
+              <td class="mono text-xs break-all" th:text="${r.payload()}">{}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty-state" th:if="${#lists.isEmpty(status.receipts)}">
+        <strong>No receipts yet</strong>
+        Send a test event pointing at <code>/receiver/webhook</code> to inspect verified receipts here.
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Privacy')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<main id="main-content">
+  <section class="page-header">
+    <div class="container">
+      <h1>Privacy Notice</h1>
+      <p>Describes only the actual data handling performed by this QueueForge codebase.</p>
+    </div>
+  </section>
+
+  <div class="container prose-layout">
+    <section class="prose-card">
+      <h2>Project status</h2>
+      <p>QueueForge is an <strong>independent student portfolio project</strong>, not a registered company. Do not submit sensitive personal data, payment card details, or production secrets into a demo deployment.</p>
+    </section>
+
+    <section class="prose-card">
+      <h2>Data the application actually stores</h2>
+      <ul>
+        <li><strong>API keys (<code>api_keys</code>):</strong> label, display prefix, active flag, creation timestamp, and SHA-256 hash. Raw API keys are not stored.</li>
+        <li><strong>Webhook endpoints (<code>endpoints</code>):</strong> target URL, optional description, subscribed event types, AES-256-GCM-encrypted signing secret with random 12-byte IV, active state, and circuit breaker counters.</li>
+        <li><strong>Events &amp; idempotency records (<code>events</code>, <code>idempotency_keys</code>):</strong> event type, JSON payload, raw UTF-8 payload string (for HMAC signing), idempotency key, SHA-256 request hash, and stored API response.</li>
+        <li><strong>Deliveries &amp; attempt logs (<code>deliveries</code>, <code>delivery_attempts</code>):</strong> delivery status, timestamps, worker ID, lease token, HTTP status code, latency, error message, and up to 4,096 characters of the receiver response body.</li>
+      </ul>
+    </section>
+
+    <section class="prose-card">
+      <h2>Cookies, browser storage &amp; third parties</h2>
+      <ul>
+        <li><strong>Session cookie (<code>JSESSIONID</code>):</strong> used solely to maintain an authenticated Admin Console session after signing in. Configured <code>HttpOnly</code> and <code>SameSite=Lax</code> (and <code>Secure</code> when <code>SESSION_COOKIE_SECURE=true</code>).</li>
+        <li><strong>Theme preference:</strong> stored locally in your browser via <code>localStorage</code> under key <code>qf-theme</code> (<code>dark</code> or <code>light</code>).</li>
+        <li><strong>Rate-limit counters:</strong> kept in memory per minute using your IP address (for <code>POST /login</code> and unauthenticated API calls) or a truncated SHA-256 hash of the Bearer token (for authenticated API calls).</li>
+        <li><strong>No analytics or trackers:</strong> this app loads no third-party scripts, fonts, ads, or telemetry services.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

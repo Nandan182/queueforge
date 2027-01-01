@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('About')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<main id="main-content">
+  <section class="page-header">
+    <div class="container">
+      <h1>About QueueForge</h1>
+      <p>An independent student portfolio project exploring reliable distributed delivery using only PostgreSQL.</p>
+    </div>
+  </section>
+
+  <div class="container prose-layout">
+    <section class="prose-card">
+      <h2>What this project is</h2>
+      <p>QueueForge is an <strong>independent student portfolio project</strong>, not a registered company, commercial SaaS, or production webhook provider. There are no paid tiers, commercial SLAs, customer accounts, or corporate offices associated with this software.</p>
+      <p>It was built to demonstrate how core reliability patterns — idempotent event ingestion, leased work queues, fencing tokens, HMAC signing, SSRF defenses, and circuit breakers — can be implemented cleanly with Java 21, Spring Boot, and PostgreSQL 16 alone.</p>
+    </section>
+
+    <section class="prose-card">
+      <h2>Architecture stack</h2>
+      <ul>
+        <li><strong>Backend:</strong> Java 21, Spring Boot 3.5, Spring JDBC / <code>JdbcClient</code> (explicit SQL), Flyway migrations, OkHttp 5.x with custom DNS-pinned SSRF checks.</li>
+        <li><strong>Storage &amp; queueing:</strong> PostgreSQL 16 using <code>FOR UPDATE SKIP LOCKED</code>, transactional outbox fan-out, and fencing lease tokens.</li>
+        <li><strong>Web interface:</strong> Server-rendered Thymeleaf templates with plain CSS and JavaScript, zero external CDNs, and strict Content Security Policy headers.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

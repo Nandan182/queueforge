@@ -1,0 +1,39 @@
+=== QUEUEFORGE MULTI-ENDPOINT BENCHMARK RESULTS (1000 events across 20 endpoints) ===
+timestamp_utc=2027-01-01T12:42:56Z
+git_commit=1abb5d9
+endpoints=20 events_per_endpoint=50 total_events=1000 runs_per_config=3
+concurrency_per_worker_jvm=8 poll_interval_ms=50 pre_booted_gate=true
+
+=== HARDWARE & SOFTWARE ENVIRONMENT ===
+Linux codespaces-404aca 6.8.0-1073-azure #82~22.04.1-Ubuntu SMP Tue Oct 27 22:13:07 UTC 2026 x86_64 GNU/Linux
+vcpus=2
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+NUMA node0 CPU(s):                       0,1
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       1.1Gi       528Mi        60Mi       6.5Gi       6.6Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/loop4       32G  3.3G   27G  11% /workspaces
+openjdk version "21.0.8" 2025-07-15 LTS
+OpenJDK Runtime Environment Microsoft-11933203 (build 21.0.8+9-LTS)
+OpenJDK 64-Bit Server VM Microsoft-11933203 (build 21.0.8+9-LTS, mixed mode, sharing)
+docker_server=29.10.2-4 api=1.57
+
+postgres_version=16.16
+
+note=Each of the 20 endpoints holds its own unique AES-256-GCM secret; workers decrypt and HMAC-SHA256 sign every delivery; DemoReceiver skips single-secret verification because it holds only one global secret.
+
+=== MULTI-ENDPOINT RUNS (3x 1 worker, 3x 4 workers) ===
+workers=1 run=1 endpoints=20 events=1000 elapsed_ms=12991 deliveries_per_sec=76.98 unique=1000 total_http=1000 rejected=0
+workers=1 run=2 endpoints=20 events=1000 elapsed_ms=12959 deliveries_per_sec=77.17 unique=1000 total_http=1000 rejected=0
+workers=1 run=3 endpoints=20 events=1000 elapsed_ms=11741 deliveries_per_sec=85.17 unique=1000 total_http=1000 rejected=0
+workers=4 run=1 endpoints=20 events=1000 elapsed_ms=13891 deliveries_per_sec=71.99 unique=1000 total_http=1000 rejected=0
+workers=4 run=2 endpoints=20 events=1000 elapsed_ms=13640 deliveries_per_sec=73.31 unique=1000 total_http=1000 rejected=0
+workers=4 run=3 endpoints=20 events=1000 elapsed_ms=13693 deliveries_per_sec=73.03 unique=1000 total_http=1000 rejected=0
+
+SUMMARY workers=1 runs=3 min=76.98 median=77.17 mean=79.77 max=85.17 deliveries_per_sec
+SUMMARY workers=4 runs=3 min=71.99 median=73.03 mean=72.78 max=73.31 deliveries_per_sec

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Delivery Detail')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<div class="admin-shell">
+  <aside th:replace="~{fragments/layout :: adminSidebar}"></aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="admin-head">
+      <div>
+        <div class="action-row mb-sm">
+          <a href="/admin/deliveries" class="link-accent text-sm">&larr; All Deliveries</a>
+        </div>
+        <h1 class="mono detail-title" th:text="${detail.delivery().eventType()}">event.type</h1>
+        <p class="mono text-xs" th:text="${'Delivery ID: ' + detail.delivery().id()}">id</p>
+      </div>
+      <div class="action-row">
+        <span th:if="${detail.delivery().status() == 'DELIVERED'}" class="badge badge-ok">DELIVERED</span>
+        <span th:if="${detail.delivery().status() == 'IN_FLIGHT'}" class="badge badge-info">IN_FLIGHT</span>
+        <span th:if="${detail.delivery().status() == 'PENDING'}" class="badge badge-warn">PENDING</span>
+        <span th:if="${detail.delivery().status() == 'DEAD_LETTER'}" class="badge badge-danger">DEAD_LETTER</span>
+        <form th:if="${detail.delivery().status() == 'DEAD_LETTER' and detail.delivery().endpointActive()}"
+              method="post" th:action="@{/admin/deliveries/{id}/replay(id=${detail.delivery().id()})}" class="inline-form">
+          <button type="submit" class="btn btn-primary btn-sm">Replay Delivery</button>
+        </form>
+      </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flashBanners}"></div>
+
+    <div class="grid-2 mb-md">
+      <section class="panel mb-0">
+        <div class="panel-head"><h2>Delivery Metadata</h2></div>
+        <div class="panel-body">
+          <table>
+            <tbody>
+              <tr><th class="col-key">API Key</th><td><span th:text="${detail.delivery().apiKeyName()}">key</span> <span class="mono muted text-xs" th:text="${'(' + detail.delivery().apiKeyPrefix() + ')'}"></span></td></tr>
+              <tr><th>Event ID</th><td class="mono text-xs break-all" th:text="${detail.delivery().eventId()}">id</td></tr>
+              <tr><th>Endpoint</th><td class="mono text-xs break-all"><span th:text="${detail.delivery().endpointUrl()}">url</span> <span th:if="${!detail.delivery().endpointActive()}" class="badge badge-muted">INACTIVE</span></td></tr>
+              <tr><th>Attempts</th><td class="mono" th:text="${detail.delivery().attemptCount() + ' / ' + detail.delivery().maxAttempts()}">0 / 5</td></tr>
+              <tr><th>Worker ID</th><td class="mono text-xs" th:text="${detail.delivery().workerId() != null ? detail.delivery().workerId() : '—'}">—</td></tr>
+              <tr><th>Lease Token</th><td class="mono text-xs break-all" th:text="${detail.delivery().leaseToken() != null ? detail.delivery().leaseToken() : '—'}">—</td></tr>
+              <tr><th>Next Attempt</th><td class="mono text-xs" th:text="${detail.delivery().nextAttemptAt()}">—</td></tr>
+              <tr><th>Last Error</th><td class="text-xs break-all" th:text="${detail.delivery().lastError() != null ? detail.delivery().lastError() : '—'}">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel mb-0">
+        <div class="panel-head">
+          <h2>Signed Raw Payload</h2>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-target="raw-payload-pre">Copy JSON</button>
+        </div>
+        <div class="panel-body">
+          <pre id="raw-payload-pre" class="code-block" th:text="${detail.rawPayload()}">{}</pre>
+          <p class="field-hint">Exact UTF-8 payload string used for <code>X-QueueForge-Signature</code> HMAC-SHA256 verification.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Attempt Timeline</h2>
+        <span class="badge badge-muted" th:text="${#lists.size(detail.attempts()) + ' RECORDED'}">0 RECORDED</span>
+      </div>
+      <div class="panel-body">
+        <div class="timeline" th:if="${!#lists.isEmpty(detail.attempts())}">
+          <div class="timeline-item" th:each="att : ${detail.attempts()}">
+            <div class="timeline-item-head">
+              <div class="action-row">
+                <strong class="mono" th:text="${'Attempt #' + att.attemptNumber()}">Attempt #1</strong>
+                <span th:if="${att.httpStatus() != null and att.httpStatus() >= 200 and att.httpStatus() < 300}"
+                      class="badge badge-ok" th:text="${'HTTP ' + att.httpStatus()}">HTTP 200</span>
+                <span th:if="${att.httpStatus() != null and (att.httpStatus() < 200 or att.httpStatus() >= 300)}"
+                      class="badge badge-danger" th:text="${'HTTP ' + att.httpStatus()}">HTTP 500</span>
+                <span th:if="${att.httpStatus() == null}" class="badge badge-danger">NETWORK / BLOCKED</span>
+                <span class="mono text-xs muted" th:if="${att.latencyMs() != null}" th:text="${att.latencyMs() + ' ms'}">0 ms</span>
+              </div>
+              <span class="mono text-xs faint" th:text="${att.attemptedAt()}">timestamp</span>
+            </div>
+            <div class="mono text-xs faint" th:text="${'lease_token: ' + att.leaseToken()}">token</div>
+            <p class="text-sm timeline-error" th:if="${att.errorMessage() != null}" th:text="${att.errorMessage()}">error</p>
+            <pre class="code-block mt-sm" th:if="${att.responseSnippet() != null and !#strings.isEmpty(att.responseSnippet())}" th:text="${att.responseSnippet()}"></pre>
+          </div>
+        </div>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(detail.attempts())}">
+          <strong>No delivery attempts recorded yet</strong>
+          Attempt rows appear here as workers execute outbound POST calls.
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

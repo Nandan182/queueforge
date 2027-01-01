@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Deliveries')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<div class="admin-shell">
+  <aside th:replace="~{fragments/layout :: adminSidebar}"></aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="admin-head">
+      <div>
+        <h1>Deliveries</h1>
+        <p>Filter outbound deliveries across all API keys (latest 200 rows).</p>
+      </div>
+      <a href="/admin/dlq" class="btn btn-secondary btn-sm">Open DLQ</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flashBanners}"></div>
+
+    <section class="panel">
+      <form method="get" action="/admin/deliveries" class="filter-bar">
+        <div class="filter-group">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" name="status" class="select">
+            <option value="">All statuses</option>
+            <option value="PENDING" th:selected="${selectedStatus == 'PENDING'}">PENDING</option>
+            <option value="IN_FLIGHT" th:selected="${selectedStatus == 'IN_FLIGHT'}">IN_FLIGHT</option>
+            <option value="DELIVERED" th:selected="${selectedStatus == 'DELIVERED'}">DELIVERED</option>
+            <option value="DEAD_LETTER" th:selected="${selectedStatus == 'DEAD_LETTER'}">DEAD_LETTER</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-key">API Key</label>
+          <select id="filter-key" name="api_key_id" class="select">
+            <option value="">All API keys</option>
+            <option th:each="k : ${apiKeys}" th:value="${k.id()}" th:text="${k.name() + ' (' + k.keyPrefix() + ')'}"
+                    th:selected="${selectedApiKeyId != null and selectedApiKeyId.equals(k.id())}"></option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-ep">Endpoint</label>
+          <select id="filter-ep" name="endpoint_id" class="select">
+            <option value="">All endpoints</option>
+            <option th:each="ep : ${endpoints}" th:value="${ep.id()}" th:text="${ep.apiKeyName() + ' · ' + ep.url()}"
+                    th:selected="${selectedEndpointId != null and selectedEndpointId.equals(ep.id())}"></option>
+          </select>
+        </div>
+        <div class="action-row">
+          <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+          <a href="/admin/deliveries" class="btn btn-secondary btn-sm">Reset</a>
+        </div>
+      </form>
+
+      <div class="table-scroll" th:if="${!#lists.isEmpty(deliveries)}">
+        <table>
+          <thead>
+            <tr>
+              <th>Delivery / Event</th>
+              <th>API Key</th>
+              <th>Endpoint</th>
+              <th>Status</th>
+              <th>Attempts</th>
+              <th class="hide-mobile">Last Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="d : ${deliveries}">
+              <td>
+                <a class="mono link-accent text-xs" th:href="@{/admin/deliveries/{id}(id=${d.id()})}" th:text="${d.eventType()}">event</a>
+                <div class="mono faint text-xs" th:text="${#strings.abbreviate(d.id().toString(), 13)}">uuid</div>
+              </td>
+              <td>
+                <div class="font-medium" th:text="${d.apiKeyName()}">key</div>
+                <div class="mono text-xs muted" th:text="${d.apiKeyPrefix()}">qf_live_</div>
+              </td>
+              <td class="mono text-xs break-all" th:text="${d.endpointUrl()}">url</td>
+              <td>
+                <span th:if="${d.status() == 'DELIVERED'}" class="badge badge-ok">DELIVERED</span>
+                <span th:if="${d.status() == 'IN_FLIGHT'}" class="badge badge-info">IN_FLIGHT</span>
+                <span th:if="${d.status() == 'PENDING'}" class="badge badge-warn">PENDING</span>
+                <span th:if="${d.status() == 'DEAD_LETTER'}" class="badge badge-danger">DEAD_LETTER</span>
+              </td>
+              <td class="mono" th:text="${d.attemptCount() + ' / ' + d.maxAttempts()}">0 / 5</td>
+              <td class="text-xs muted break-all hide-mobile" th:text="${d.lastError() != null ? #strings.abbreviate(d.lastError(), 72) : '—'}">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" th:if="${#lists.isEmpty(deliveries)}">
+        <strong>No deliveries match the current filters</strong>
+        Adjust filters above or ingest an event via <code>POST /api/v1/events</code>.
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

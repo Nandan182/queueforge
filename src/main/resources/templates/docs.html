@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('API & Docs')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<main id="main-content">
+  <section class="page-header">
+    <div class="container">
+      <h1>Documentation</h1>
+      <p>API reference, CLI API key creation, HMAC-SHA256 verification, single-transaction idempotency, and retry semantics.</p>
+    </div>
+  </section>
+
+  <div class="container prose-layout">
+    <section class="prose-card">
+      <h2>1. Create an API Key (CLI)</h2>
+      <p>QueueForge stores only a short display prefix and the SHA-256 hash of each API key. The raw key is printed once to stdout and cannot be recovered later.</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" data-copy-target="code-cli">Copy</button>
+        <pre id="code-cli" class="code-block">java -jar target/queueforge-0.1.0-SNAPSHOT.jar \
+  --app.cli=create-api-key \
+  --app.key-name=orders-service</pre>
+      </div>
+      <p>Pass the returned key on every <code>/api/v1/**</code> call as <code>Authorization: Bearer qf_live_...</code>. All reads, writes, secret rotations, replays, and event fan-outs are strictly scoped to the authenticated key; cross-tenant ID lookups return <code>404 Not Found</code>.</p>
+    </section>
+
+    <section class="prose-card">
+      <h2>2. REST API Reference</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Method &amp; Path</th><th>Purpose</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">POST /api/v1/endpoints</td><td>Register HTTPS webhook URL (SSRF-validated). Returns AES-256-GCM-encrypted signing secret once.</td></tr>
+            <tr><td class="mono">GET /api/v1/endpoints</td><td>List active and deactivated endpoints for the authenticated API key (secrets never returned).</td></tr>
+            <tr><td class="mono">GET /api/v1/endpoints/{id}</td><td>Fetch single endpoint status, circuit state, and deferral counter.</td></tr>
+            <tr><td class="mono">PATCH /api/v1/endpoints/{id}</td><td>Update <code>url</code> (re-validated against SSRF rules), <code>description</code>, or <code>event_types</code>.</td></tr>
+            <tr><td class="mono">POST /api/v1/endpoints/{id}/rotate-secret</td><td>Generate a new 32-byte signing secret and return it once.</td></tr>
+            <tr><td class="mono">DELETE /api/v1/endpoints/{id}</td><td>Soft-deactivate endpoint and move all its <code>PENDING</code> deliveries to <code>DEAD_LETTER</code> in one transaction.</td></tr>
+            <tr><td class="mono">POST /api/v1/events</td><td>Ingest an event (requires <code>Idempotency-Key</code>; max 64 KB payload / 72 KB envelope).</td></tr>
+            <tr><td class="mono">GET /api/v1/deliveries</td><td>List deliveries, filterable by <code>status</code> and <code>endpoint_id</code>.</td></tr>
+            <tr><td class="mono">GET /api/v1/deliveries/{id}</td><td>Fetch delivery details and chronological <code>delivery_attempts</code> history.</td></tr>
+            <tr><td class="mono">POST /api/v1/deliveries/{id}/replay</td><td>Reset a <code>DEAD_LETTER</code> delivery (active endpoint only) to <code>PENDING</code> while keeping history.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="prose-card">
+      <h2>3. Event Ingestion &amp; Idempotency</h2>
+      <p>Every <code>POST /api/v1/events</code> requires a unique <code>Idempotency-Key</code> header. QueueForge runs one <code>READ COMMITTED</code> PostgreSQL transaction that claims <code>(api_key_id, idempotency_key)</code> via <code>ON CONFLICT DO NOTHING</code>:</p>
+      <ul>
+        <li>Same key + same <code>event_type</code> and canonical JSON payload → replays the exact stored <code>201</code> response body.</li>
+        <li>Same key + different <code>event_type</code> or payload → returns <code>409 Conflict</code>.</li>
+        <li>Payload &gt; 65,536 bytes (UTF-8) or envelope &gt; 73,728 bytes → rejected with <code>413 Payload Too Large</code> before full JSON parsing.</li>
+      </ul>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" data-copy-target="code-event">Copy</button>
+        <pre id="code-event" class="code-block">curl -X POST http://localhost:8080/api/v1/events \
+  -H "Authorization: Bearer $QUEUEFORGE_API_KEY" \
+  -H "Idempotency-Key: order-1042-created" \
+  -H "Content-Type: application/json" \
+  -d '{"event_type":"order.created","payload":{"order_id":"1042","total":4900}}'</pre>
+      </div>
+    </section>
+
+    <section class="prose-card">
+      <h2>4. HMAC-SHA256 Webhook Verification</h2>
+      <p>Each outbound POST sends the exact UTF-8 <code>raw_payload</code> bytes with three headers: <code>X-QueueForge-Event-Id</code>, <code>X-QueueForge-Timestamp</code> (Unix seconds), and <code>X-QueueForge-Signature</code> (<code>v1=&lt;lowercase_hex&gt;</code>). Signer input is <code>{event_id}.{timestamp}.{raw_payload}</code>.</p>
+      <div class="code-wrap">
+        <button type="button" class="copy-btn" data-copy-target="code-hmac">Copy</button>
+        <pre id="code-hmac" class="code-block">import crypto from "node:crypto";
+
+export function verifyQueueForgeSignature({
+  eventId, timestamp, rawBody, signatureHeader, secret, maxSkewSeconds = 300
+}) {
+  if (!signatureHeader || !signatureHeader.startsWith("v1=")) return false;
+  const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
+  if (!Number.isFinite(age) || age > maxSkewSeconds) return false;
+
+  const signed = `${eventId}.${timestamp}.${rawBody}`;
+  const expected = "v1=" + crypto.createHmac("sha256", secret).update(signed, "utf8").digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(signatureHeader, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}</pre>
+      </div>
+      <p>Because delivery is at-least-once (for example, when a worker crashes right after a receiver responds), consumers should deduplicate by <code>X-QueueForge-Event-Id</code>.</p>
+    </section>
+
+    <section class="prose-card">
+      <h2>5. Retry, Leasing &amp; Circuit Breaker Semantics</h2>
+      <ul>
+        <li><strong>Pre-send attempt counting:</strong> <code>attempt_count</code> increments in Postgres before HTTP send so an expired lease at <code>max_attempts</code> (default <code>5</code>) moves directly to <code>DEAD_LETTER</code> instead of looping.</li>
+        <li><strong>Backoff:</strong> non-2xx responses and timeouts reschedule with exponential backoff and full jitter: <code>random(1, min(maxRetryDelay, base * 2^(attempt - 1)))</code>.</li>
+        <li><strong>Circuit breaker:</strong> 5 consecutive failures open the circuit. Deferred jobs return to <code>PENDING</code> with <code>next_attempt_at</code> pushed past <code>circuit_open_until</code> + random jitter without consuming retry attempts. After cooldown, a single <code>HALF_OPEN</code> probe runs; crashed probes expire and can be taken over by another worker.</li>
+        <li><strong>Rate limits:</strong> defaults are 120 requests/minute per API key (or IP) on <code>/api/v1/**</code> and 10 attempts/minute per IP on <code>POST /login</code>, returning <code>429 Too Many Requests</code> with <code>Retry-After</code>.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

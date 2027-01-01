@@ -2,10 +2,12 @@ package io.queueforge.security;
 
 import io.queueforge.service.ApiKeyService;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -18,9 +20,18 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
+    private static final String WEB_CSP =
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                    + "font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+
     @Bean
     @Order(1)
-    public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ApiKeyService apiKeyService) throws Exception {
+    public SecurityFilterChain apiSecurityFilterChain(
+            HttpSecurity http,
+            ApiKeyService apiKeyService,
+            RateLimitService rateLimitService,
+            @Value("${app.security.rate-limit.api-per-minute:120}") int apiLimitPerMinute
+    ) throws Exception {
         http.securityMatcher("/api/v1/**")
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
@@ -45,16 +56,19 @@ public class SecurityConfig {
                             res.getWriter().write("{\"error\":\"Forbidden\"}");
                         })
                 )
+                .addFilterBefore(
+                        new RateLimitFilter(rateLimitService, RateLimitFilter.Mode.API, () -> apiLimitPerMinute),
+                        UsernamePasswordAuthenticationFilter.class
+                )
                 .addFilterBefore(new ApiKeyAuthFilter(apiKeyService), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
     @Bean
     @Order(2)
-    public SecurityFilterChain receiverAndDefaultChain(HttpSecurity http) throws Exception {
-        // Local receiver endpoints are only registered under dev profile or app.role=receiver.
-        // Everything else is denied until Stage 3 adds the web UI security chain.
-        http.csrf(AbstractHttpConfigurer::disable)
+    public SecurityFilterChain receiverChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/receiver/**")
+                .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(headers -> headers
@@ -62,9 +76,52 @@ public class SecurityConfig {
                         .frameOptions(fo -> fo.deny())
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                 )
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @Order(3)
+    public SecurityFilterChain webUiSecurityFilterChain(
+            HttpSecurity http,
+            RateLimitService rateLimitService,
+            @Value("${app.security.rate-limit.login-per-minute:10}") int loginLimitPerMinute
+    ) throws Exception {
+        http.cors(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                        .sessionFixation(sf -> sf.changeSessionId())
+                )
+                .headers(headers -> headers
+                        .contentTypeOptions(cto -> {})
+                        .frameOptions(fo -> fo.deny())
+                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(WEB_CSP))
+                )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/receiver/**").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/", "/docs", "/about", "/privacy", "/terms",
+                                "/login", "/error", "/error/**", "/css/**", "/js/**", "/favicon.svg").permitAll()
+                        // Unknown GET paths proceed to Spring MVC to render the custom 404 page.
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().denyAll()
+                )
+                .formLogin(form -> form
+                        .loginPage("/login")
+                        .loginProcessingUrl("/login")
+                        .defaultSuccessUrl("/admin", true)
+                        .failureUrl("/login?error")
+                        .permitAll()
+                )
+                .logout(logout -> logout
+                        .logoutUrl("/logout")
+                        .logoutSuccessUrl("/login?logout")
+                        .invalidateHttpSession(true)
+                        .deleteCookies("JSESSIONID")
+                )
+                .addFilterBefore(
+                        new RateLimitFilter(rateLimitService, RateLimitFilter.Mode.LOGIN, () -> loginLimitPerMinute),
+                        UsernamePasswordAuthenticationFilter.class
                 );
         return http.build();
     }

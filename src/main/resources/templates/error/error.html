@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Unexpected Error')}"></head>
+<body class="standalone-body">
+<a th:replace="~{fragments/layout :: skip}"></a>
+
+<main id="main-content" class="auth-card auth-card-center">
+  <span class="badge badge-danger" th:text="${status != null ? status : 'ERROR'}">ERROR</span>
+  <h1>Something went wrong</h1>
+  <p class="muted text-sm">The request could not be completed. No internal details are exposed.</p>
+  <div class="action-row action-row-center">
+    <a href="/" class="btn btn-primary">Go Home</a>
+    <a href="/admin" class="btn btn-secondary">Admin Console</a>
+  </div>
+</main>
+
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

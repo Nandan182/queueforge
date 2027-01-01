@@ -117,27 +117,34 @@ public class DemoReceiverController {
         if (request == null || request.mode() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "mode is required"));
         }
-        Mode parsed;
         try {
-            parsed = Mode.valueOf(request.mode().trim().toUpperCase(java.util.Locale.ROOT));
+            return ResponseEntity.ok(configure(request.mode(), request.delayMs(), request.failCount(), request.signingSecret()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid mode"));
         }
+    }
+
+    public Map<String, Object> configure(String modeName, Long delayMs, Integer failCount, String secret) {
+        Mode parsed = Mode.valueOf(modeName.trim().toUpperCase(java.util.Locale.ROOT));
         mode.set(parsed);
-        if (request.delayMs() != null) {
-            slowDelayMs.set(Math.max(0L, Math.min(30_000L, request.delayMs())));
+        if (delayMs != null) {
+            slowDelayMs.set(Math.max(0L, Math.min(30_000L, delayMs)));
         }
-        if (request.failCount() != null) {
-            flakyFailuresRemaining.set(Math.max(0, request.failCount()));
+        if (failCount != null) {
+            flakyFailuresRemaining.set(Math.max(0, failCount));
         }
-        if (request.signingSecret() != null) {
-            signingSecret.set(request.signingSecret());
+        if (secret != null) {
+            signingSecret.set(secret);
         }
-        return ResponseEntity.ok(status());
+        return status();
     }
 
     @PostMapping("/reset")
     public ResponseEntity<Map<String, Object>> reset() {
+        return ResponseEntity.ok(resetState());
+    }
+
+    public Map<String, Object> resetState() {
         seenEventIds.clear();
         receipts.clear();
         totalRequests.set(0);
@@ -145,7 +152,7 @@ public class DemoReceiverController {
         rejectedRequests.set(0);
         flakyFailuresRemaining.set(0);
         mode.set(Mode.SUCCEED);
-        return ResponseEntity.ok(status());
+        return status();
     }
 
     @GetMapping("/status")

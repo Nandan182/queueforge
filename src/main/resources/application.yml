@@ -20,7 +20,15 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
   error:
+    whitelabel:
+      enabled: false
     include-message: never
     include-binding-errors: never
     include-stacktrace: never
@@ -28,12 +36,18 @@ server:
   tomcat:
     max-swallow-size: 73728
 
+spring.thymeleaf:
+  cache: true
+
 app:
   role: all
   security:
     master-key: ${QUEUEFORGE_MASTER_KEY:}
     admin-password-hash: ${QUEUEFORGE_ADMIN_PASSWORD_HASH:}
     allow-dev-loopback-http: false
+    rate-limit:
+      api-per-minute: ${API_RATE_LIMIT_PER_MIN:120}
+      login-per-minute: ${LOGIN_RATE_LIMIT_PER_MIN:10}
   worker:
     enabled: true
     concurrency: 8

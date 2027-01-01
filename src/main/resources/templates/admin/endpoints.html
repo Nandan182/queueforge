@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Endpoints')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<div class="admin-shell">
+  <aside th:replace="~{fragments/layout :: adminSidebar}"></aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="admin-head">
+      <div>
+        <h1>Endpoints</h1>
+        <p>Register, rotate signing secrets, deactivate, and monitor circuit breakers across all API keys.</p>
+      </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flashBanners}"></div>
+
+    <div th:if="${oneTimeSecret}" class="secret-box" role="region" aria-label="One-time signing secret">
+      <div class="secret-box-head">
+        <div>
+          <span class="badge badge-warn">SHOWN ONCE</span>
+          <span class="text-sm font-semibold ml-xs">Endpoint Signing Secret</span>
+          <span class="mono text-xs muted" th:if="${oneTimeSecretEndpointId}" th:text="${' · ' + oneTimeSecretEndpointId}"></span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-target="one-time-secret-val">Copy secret</button>
+      </div>
+      <pre id="one-time-secret-val" class="code-block" th:text="${oneTimeSecret}"></pre>
+      <p class="field-hint">Encrypted at rest with AES-256-GCM. It cannot be viewed again after leaving this page.</p>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Register Endpoint</h2></div>
+      <div class="panel-body">
+        <div th:if="${#lists.isEmpty(apiKeys)}" class="empty-state">
+          <strong>No API keys exist yet</strong>
+          Create one first with <code>--app.cli=create-api-key --app.key-name=&lt;name&gt;</code>.
+        </div>
+        <form th:if="${!#lists.isEmpty(apiKeys)}" method="post" th:action="@{/admin/endpoints}">
+          <div class="grid-2">
+            <div class="field">
+              <label for="ep-key">Owning API Key</label>
+              <select id="ep-key" name="api_key_id" class="select" required>
+                <option th:each="k : ${apiKeys}" th:if="${k.active()}" th:value="${k.id()}"
+                        th:text="${k.name() + ' (' + k.keyPrefix() + ')'}"></option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ep-url">Webhook URL</label>
+              <input id="ep-url" name="url" type="url" class="input mono" required placeholder="https://hooks.example.com/queueforge">
+              <div class="field-hint">HTTPS required (loopback HTTP allowed only in dev profile).</div>
+            </div>
+            <div class="field">
+              <label for="ep-events">Subscribed Event Types (optional CSV)</label>
+              <input id="ep-events" name="event_types" type="text" class="input mono" placeholder="order.created, payment.failed">
+              <div class="field-hint">Leave blank or use <code>*</code> to receive all events for the selected key.</div>
+            </div>
+            <div class="field">
+              <label for="ep-desc">Description</label>
+              <input id="ep-desc" name="description" type="text" class="input" maxlength="500" placeholder="Primary billing receiver">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Register Endpoint</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Registered Endpoints</h2></div>
+      <div class="table-scroll" th:if="${!#lists.isEmpty(endpoints)}">
+        <table>
+          <thead>
+            <tr>
+              <th>API Key</th>
+              <th>URL &amp; Description</th>
+              <th>Events</th>
+              <th>Circuit</th>
+              <th>Deferrals</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="ep : ${endpoints}">
+              <td>
+                <div class="font-medium" th:text="${ep.apiKeyName()}">key</div>
+                <div class="mono text-xs muted" th:text="${ep.apiKeyPrefix()}">prefix</div>
+              </td>
+              <td>
+                <div class="mono text-xs break-all" th:text="${ep.url()}">url</div>
+                <div class="text-xs muted" th:if="${ep.description() != null}" th:text="${ep.description()}">desc</div>
+              </td>
+              <td class="mono text-xs" th:text="${#lists.isEmpty(ep.eventTypes()) ? '* (all)' : #strings.listJoin(ep.eventTypes(), ', ')}">*</td>
+              <td>
+                <span th:if="${!ep.active()}" class="badge badge-muted">INACTIVE</span>
+                <span th:if="${ep.active() and ep.circuitState() == 'CLOSED'}" class="badge badge-ok">CLOSED</span>
+                <span th:if="${ep.active() and ep.circuitState() == 'HALF_OPEN'}" class="badge badge-info">HALF_OPEN</span>
+                <span th:if="${ep.active() and ep.circuitState() == 'OPEN'}" class="badge badge-danger">OPEN</span>
+                <div class="mono text-xs faint" th:text="${'fail=' + ep.consecutiveFailures() + ' opens=' + ep.circuitOpenCount()}"></div>
+              </td>
+              <td class="mono" th:text="${ep.circuitDeferrals()}">0</td>
+              <td class="action-cell">
+                <div class="action-row" th:if="${ep.active()}">
+                  <form method="post" th:action="@{/admin/endpoints/{id}/rotate-secret(id=${ep.id()})}" class="inline-form">
+                    <button type="submit" class="btn btn-secondary btn-sm">Rotate Secret</button>
+                  </form>
+                  <form method="post" th:action="@{/admin/endpoints/{id}/deactivate(id=${ep.id()})}" class="inline-form">
+                    <button type="submit" class="btn btn-danger btn-sm">Deactivate</button>
+                  </form>
+                </div>
+                <span th:if="${!ep.active()}" class="text-xs muted">Deactivated</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty-state" th:if="${#lists.isEmpty(endpoints)}">
+        <strong>No endpoints registered</strong>
+        Use the form above or <code>POST /api/v1/endpoints</code> to register a webhook target.
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Page Not Found')}"></head>
+<body class="standalone-body">
+<a th:replace="~{fragments/layout :: skip}"></a>
+
+<main id="main-content" class="auth-card auth-card-center">
+  <span class="badge badge-warn">404 NOT FOUND</span>
+  <h1>This page doesn't exist</h1>
+  <p class="muted text-sm">The requested route could not be found or the resource is no longer available.</p>
+  <div class="action-row action-row-center">
+    <a href="/" class="btn btn-primary">Go Home</a>
+    <a href="/docs" class="btn btn-secondary">API Docs</a>
+  </div>
+</main>
+
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Failed Messages (DLQ)')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<div class="admin-shell">
+  <aside th:replace="~{fragments/layout :: adminSidebar}"></aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="admin-head">
+      <div>
+        <h1>Failed Messages (DLQ)</h1>
+        <p>Inspect dead-letter deliveries across all API keys and replay individually or in bulk. Previous attempt history is preserved.</p>
+      </div>
+      <form th:if="${!#lists.isEmpty(dlqItems)}" method="post" th:action="@{/admin/dlq/replay-bulk}" class="inline-form">
+        <input type="hidden" name="all_eligible" value="true">
+        <button type="submit" class="btn btn-primary btn-sm">Replay All Eligible</button>
+      </form>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flashBanners}"></div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Dead-Letter Queue</h2>
+        <span class="badge badge-danger" th:text="${#lists.size(dlqItems) + ' DEAD_LETTER'}">0 DEAD_LETTER</span>
+      </div>
+
+      <form th:if="${!#lists.isEmpty(dlqItems)}" method="post" th:action="@{/admin/dlq/replay-bulk}">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-check"><input id="dlq-select-all" type="checkbox" aria-label="Select all eligible deliveries"></th>
+                <th>Event</th>
+                <th>API Key</th>
+                <th>Endpoint</th>
+                <th>Attempts</th>
+                <th>Last Error</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="item : ${dlqItems}">
+                <td>
+                  <input type="checkbox" class="dlq-row-check" name="delivery_ids" th:value="${item.id()}"
+                         th:disabled="${!item.endpointActive()}" aria-label="Select delivery">
+                </td>
+                <td>
+                  <a class="mono link-accent text-xs" th:href="@{/admin/deliveries/{id}(id=${item.id()})}" th:text="${item.eventType()}">event</a>
+                  <div class="mono faint text-xs" th:text="${#strings.abbreviate(item.id().toString(), 13)}">uuid</div>
+                </td>
+                <td>
+                  <div class="font-medium" th:text="${item.apiKeyName()}">key</div>
+                  <div class="mono text-xs muted" th:text="${item.apiKeyPrefix()}">prefix</div>
+                </td>
+                <td class="mono text-xs break-all">
+                  <span th:text="${item.endpointUrl()}">url</span>
+                  <div th:if="${!item.endpointActive()}" class="mt-xs"><span class="badge badge-muted">ENDPOINT INACTIVE</span></div>
+                </td>
+                <td class="mono" th:text="${item.attemptCount() + ' / ' + item.maxAttempts()}">5 / 5</td>
+                <td class="text-xs muted break-all" th:text="${item.lastError() != null ? item.lastError() : '—'}">—</td>
+                <td class="action-cell">
+                  <button th:if="${item.endpointActive()}" type="submit"
+                          th:formaction="@{/admin/dlq/{id}/replay(id=${item.id()})}"
+                          class="btn btn-secondary btn-sm">Replay</button>
+                  <span th:if="${!item.endpointActive()}" class="text-xs faint">Blocked</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-body panel-footer-bar">
+          <span class="text-xs muted">Deliveries for deactivated endpoints cannot be replayed.</span>
+          <button type="submit" class="btn btn-secondary btn-sm">Replay Selected</button>
+        </div>
+      </form>
+
+      <div class="empty-state" th:if="${#lists.isEmpty(dlqItems)}">
+        <strong>Dead-letter queue is empty</strong>
+        No deliveries have exhausted retries or been dead-lettered.
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Terms')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<main id="main-content">
+  <section class="page-header">
+    <div class="container">
+      <h1>Terms of Use</h1>
+      <p>Plain terms for running or evaluating this independent student portfolio project.</p>
+    </div>
+  </section>
+
+  <div class="container prose-layout">
+    <section class="prose-card">
+      <h2>Portfolio project disclaimer</h2>
+      <p>QueueForge is an <strong>independent student portfolio project</strong>, not a registered company. It is provided as-is for educational evaluation and self-hosted experimentation, with no warranties, uptime guarantees, or commercial support agreements.</p>
+    </section>
+
+    <section class="prose-card">
+      <h2>Acceptable use</h2>
+      <ul>
+        <li>Only register webhook endpoints that you own or have explicit permission to receive requests on.</li>
+        <li>Do not attempt to bypass SSRF protections, authentication controls, or rate limits against deployments you do not own.</li>
+        <li>Use synthetic test payloads in demonstration instances rather than sensitive personal or regulated data.</li>
+      </ul>
+    </section>
+
+    <section class="prose-card">
+      <h2>Delivery semantics</h2>
+      <p>QueueForge implements <strong>at-least-once</strong> webhook delivery. Duplicate deliveries can occur during crash recovery or retries; consumers are responsible for verifying <code>X-QueueForge-Signature</code> and deduplicating by <code>X-QueueForge-Event-Id</code>.</p>
+    </section>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>

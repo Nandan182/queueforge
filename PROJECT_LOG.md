@@ -1,41 +1,48 @@
 # Project Log
 
-## 2027-01-01 — Stage 1 Complete
-- Audited local Windows environment: JDK 25.0.2 only, no Docker/Podman/WSL distros, no local PostgreSQL, no global Maven/Gradle.
-- Installed `gitleaks` v8.30.1 locally via `winget`.
-- Initialized Git repo (`main`), added `.gitignore` and `.devcontainer/` (Java 21.0.8, `docker-in-docker`, `sshd`, SHA-256-verified `gitleaks` v8.30.1; removes stale Yarn apt source).
-- Created 2-core codespace `queueforge-dev-v67p9q7j7jg5cp7w6` (`basicLinux32gb`, `AMD EPYC 7763`, 2 vCPUs / 1 core 2 threads, 7.8 GiB RAM, 32 GB disk, Linux `6.8.0-1073-azure`).
-- Built Stage 1 schema (`V1__init_schema.sql`), API, crypto, SSRF protection, 4-phase worker engine, demo receiver, CLI, and Testcontainers test suite (43/43 passing).
+## 2027-01-01 — Stages 1 & 2 Complete
+- Stage 1 (`9b80a94`): schema (`V1__init_schema.sql`), API, crypto, SSRF protection, 4-phase worker engine, demo receiver, CLI, 43/43 Testcontainers tests.
+- Pre-Stage 2 (`14934fd`): Maven Wrapper (`./mvnw`, Maven `3.10.3`), lock-order audit (`endpoints -> deliveries`), cross-tenant DB state assertions, `ApplicationEnvironmentPreparedEvent` fail-fast validation, backoff assertion fix (5/5 consecutive runs).
+- Stage 2 (`1abb5d9`): `ChaosCrashRecoveryIT` (real multi-JVM `SIGKILL`), non-daemon `qf-poller` fix, single-endpoint benchmark saved in `benchmarks/results-codespace.txt` (1w `56.68`/s, 4w `45.18`/s, circuit breaker `99.00%` total / `100.00%` post-threshold wasted calls prevented).
 
-## 2027-01-01 — Pre-Stage 2 Checks (`14934fd`)
-- Added Maven Wrapper (`mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `only-script`, Maven `3.10.3`) and `.gitattributes` (LF for `mvnw` and `*.sh`, CRLF for `mvnw.cmd`).
-- Audited all SQL statements across `src/main`: confirmed zero paths lock `deliveries` then `endpoints`. Global lock order is `endpoints -> deliveries` to avoid AB-BA deadlocks with `EndpointService.deactivate`.
-- Strengthened `ApiAndMultiTenancyIntegrationTest` to assert Tenant B's DB state (`active`, `description`, `encrypted_secret`, delivery `status`, delivery count) remains unchanged after Tenant A's blocked cross-tenant delete, replay, update, rotate, and event fan-out calls.
-- Fixed missing-env startup error ordering by moving `StartupValidator.validateEnvironment` into an `ApplicationEnvironmentPreparedEvent` listener in `QueueForgeApplication.main` (previously DataSource/Flyway threw before `@PostConstruct`). Verified real JAR exits `1` with clear `Startup failed: ...` messages for missing `DATABASE_URL`, missing `QUEUEFORGE_MASTER_KEY`, and invalid `QUEUEFORGE_ADMIN_PASSWORD_HASH`.
-- Ran `./mvnw -B test` 5 times in a row:
-  - Initial 5x run: Run 2/5 failed in `retryDlqAndReplay...` (`next_attempt_at > now()` flaked when `base-retry-delay-ms=50` produced a `1ms` random jitter delay that elapsed before the next query).
-  - Fixed root cause in test assertion (without weakening it) to verify persisted backoff `0 < (next_attempt_at - updated_at) <= expectedCapMs + 1.0`.
-  - Re-ran `./mvnw -B test` 5 times in a row: **5 / 5 PASS** (`43/43` each: 26s, 25s, 25s, 25s, 25s).
+## 2027-01-01 — Pre-Stage 3: 20-Endpoint Benchmark (Codespace Synced to `1abb5d9`)
+- Synced codespace git checkout to `1abb5d9` via `git bundle` (no credentials stored in codespace).
+- Added `benchmarks/run-multi-endpoint-benchmark.sh` and preserved `benchmarks/results-codespace.txt` untouched.
+- Ran 1,000 events across 20 endpoints (50 events each, `concurrency=8` per worker JVM, pre-booted gate, 3 runs each) against Docker Compose PostgreSQL `16.16` on `AMD EPYC 7763` (2 vCPUs / 1 core 2 threads, `7.8Gi` RAM, `32G` disk, Linux `6.8.0-1073-azure`, OpenJDK `21.0.8`). Saved raw output to `benchmarks/results-multi-endpoint-codespace.txt` (`git_commit=1abb5d9`):
+  - **1 worker JVM:** `76.98`, `77.17`, `85.17` deliveries/sec (**median `77.17`**, mean `79.77`).
+  - **4 worker JVMs:** `71.99`, `73.31`, `73.03` deliveries/sec (**median `73.03`**, mean `72.78`).
+  - Note: spreading across 20 endpoints lifted 1w from `56.68` → `77.17` (+36.2%) and 4w from `45.18` → `73.03` (+61.6%), shrinking the 4w-vs-1w gap from -20.3% to -5.4%. On 2 vCPUs with fast loopback HTTP, running 6 JVMs + Postgres remains CPU/context-switch-bound rather than I/O-bound.
+  - Note: workers still decrypt and HMAC-SHA256 sign every delivery; DemoReceiver skips single-secret verification in this 20-endpoint run because each endpoint has its own unique AES-256-GCM secret.
 
-## 2027-01-01 — Stage 2 Complete
-- Added `maven-failsafe-plugin` to `pom.xml` so `./mvnw -B verify` runs Stage 1 unit/integration tests, packages the executable JAR, and runs `ChaosCrashRecoveryIT`.
-- Implemented real multi-JVM SIGKILL crash-recovery test (`ChaosCrashRecoveryIT`): spawns separate API, Demo Receiver (`SLOW` 6s), Worker A (`concurrency=4`, `lease=2s`), and Worker B JVMs from `target/queueforge-0.1.0-SNAPSHOT.jar` against Testcontainers Postgres 16.
-- Caught and fixed a real bug in `WorkerEngine`: `qf-poller` was a daemon thread, so headless `--app.role=worker` JVMs exited immediately after startup; changed `qf-poller` to non-daemon so headless workers stay alive until `SIGTERM`/`SIGKILL`.
-- Verified `./mvnw -B verify`:
+## 2027-01-01 — Stage 3 Complete (Website & Admin Console)
+- Added `spring-boot-starter-thymeleaf`, `RateLimitService` + `RateLimitFilter` (`429` + `Retry-After` on `POST /login` and `/api/v1/**`), BCrypt `AdminUserConfig`, and separate Spring Security filter chains:
+  - Order 1 (`/api/v1/**`): stateless Bearer auth + API rate limit + strict CSP `default-src 'none'`.
+  - Order 2 (`/receiver/**`): stateless webhook target (only registered under `dev` profile or `app.role=receiver`).
+  - Order 3 (web UI): session auth against `QUEUEFORGE_ADMIN_PASSWORD_HASH`, CSRF on all forms, login rate limit, `HttpOnly` + `SameSite=Lax` cookies (`SESSION_COOKIE_SECURE` configurable), strict CSP `default-src 'self'; script-src 'self'; style-src 'self'` (zero `'unsafe-inline'`, zero inline `style=` attributes, zero `th:utext`).
+- Built public pages (`/`, `/docs`, `/about`, `/privacy`, `/terms`, `/login`, custom `404` & error pages) with explicit independent student portfolio disclaimer and zero invented company info, plus animated SVG delivery-flow diagram on Home.
+- Built Admin Console pages across all API keys (`/admin`, `/admin/api/summary`, `/admin/deliveries`, `/admin/deliveries/{id}`, `/admin/endpoints`, `/admin/dlq`, and `dev`-only `/admin/receiver`).
+- Designed Obsidian Slate + Signal Amber theme (dark default, persistent light/dark toggle, status colors always paired with text labels, responsive mobile layout, accessible focus outlines and skip link).
+- Added `screenshots/` to `.gitignore`.
+
+### Real Bugs Caught & Fixed During Stage 3 Verification
+- `RateLimitFilter` checked `request.getServletPath()`, which is empty under MockMvc; switched to `getRequestURI()` minus context path.
+- `WebSecurityAndUiIntegrationTest` collided with `PostgresTestBase`'s `admin-password-hash` `@DynamicPropertySource` key; gave it an isolated property source.
+- **Critical login bug caught by Playwright screenshots:** `AdminUserConfig` reused a single `UserDetails` instance, and Spring Security's `ProviderManager` called `eraseCredentials()` on it after login #1, wiping the password hash for every subsequent login. Fixed to build a fresh `UserDetails` per lookup and added a second consecutive login test.
+- Scoped `GlobalExceptionHandler` to `io.queueforge.api` so web UI 404s render HTML instead of JSON.
+- Removed all 31 inline `style=` attributes to satisfy strict `style-src 'self'` CSP, fixed `main { flex: 1 }` stretching `.auth-card` on `login`/`404`, nudged SVG pulsing dot spacing, and switched `.break-all` to `overflow-wrap: anywhere; word-break: break-word`.
+
+### Verified Results
+- `./mvnw -B verify`: **49 passed, 0 failed, 0 errors, 0 skipped**.
   - `ApiAndMultiTenancyIntegrationTest`: 5 passed
   - `SsrfAndHmacSecurityTest`: 31 passed
   - `StartupValidatorAndCryptoTest`: 2 passed
+  - `WebSecurityAndUiIntegrationTest`: 5 passed (includes public pages, CSP, 404, consecutive BCrypt logins, CSRF rejection, `429` rate limits on `/login` & `/api/v1/**`, cross-key admin visibility, XSS escaping, bulk replay)
   - `WorkerEngineIntegrationTest`: 5 passed
-  - `ChaosCrashRecoveryIT`: **1 passed** (`killedLeases=4 totalEvents=12 uniqueEvents=12 totalHttpRequests=16 dedupedDuplicates=4 rejected=0 recoveryElapsedMs=6480`).
-- Added reproducible standalone Java 21 benchmark harness (`benchmarks/QueueForgeBenchmark.java` + `benchmarks/run-benchmarks.sh`; `k6` not installed in codespace) and saved raw output to `benchmarks/results-codespace.txt`.
-  - Hardware: `AMD EPYC 7763`, 2 vCPUs (1 core, 2 threads), 7.8 GiB RAM, 32 GB disk, Linux `6.8.0-1073-azure`, OpenJDK `21.0.8`, Docker `29.10.2-4`, PostgreSQL `16.16`.
-  - Note: `git_commit=a6d52d1` inside `results-codespace.txt` reflects the codespace's un-synced `.git` HEAD; the tested source was commit `14934fd` plus the Stage 2 changes (`WorkerEngine.java`, `pom.xml`, `ChaosCrashRecoveryIT.java`, `benchmarks/*`).
-  - Ingestion distinct (2000 reqs, 16 clients, 1 endpoint, worker off): `200.29 RPS`, p50 `73.02 ms`, p95 `140.49 ms`, p99 `205.96 ms`, max `344.72 ms`.
-  - Ingestion hot duplicate (1000 reqs, 16 clients): `295.57 RPS`, p50 `47.66 ms`, p95 `93.29 ms`, p99 `224.67 ms`, max `242.08 ms` (`1` event, `1` delivery, `0` stuck rows).
-  - Worker drain (1000 events, single endpoint, HMAC-verified loopback, `concurrency=8` per JVM, pre-booted gate): 1 worker `56.68 deliveries/sec` (`17642 ms`), 4 workers `45.18 deliveries/sec` (`22133 ms`), both `1000` unique / `1000` HTTP / `0` rejected. (4 workers were slower on this run because all 1,000 deliveries serialized on a single endpoint row lock `FOR UPDATE` while running 6 JVMs + Postgres on 2 vCPUs.)
-  - Circuit breaker (100 events, `max_attempts=5`, `threshold=5`, `cooldown=60s`, `concurrency=1`): `actual_http_calls=5`, `sum_attempt_count=5`, `circuit_deferrals=100`, `99.00%` total calls reduced vs 500 baseline, `100.00%` wasted calls after threshold prevented, `0` retry attempts burned during deferrals.
+  - `ChaosCrashRecoveryIT`: 1 passed (`recoveryElapsedMs=1710`, `killedLeases=4`, `uniqueEvents=12`, `dedupedDuplicates=4`, `rejected=0`)
+- Playwright Chromium screenshots captured locally over private port forward `127.0.0.1:18080`: **39 PNGs** (13 pages × `dark`, `light`, `mobile` `390x844`) saved to gitignored `screenshots/`. Zero CSP errors, zero JS page errors, zero horizontal overflow (only expected 404 console resource message on `/does-not-exist-preview`). Visually inspected dark, light, and mobile screenshots.
+- Cleaned up demo app, ephemeral `/tmp/qf_demo_admin_pw`, and Docker Compose smoke DB.
 
-### Pending (Next Stages — waiting for explicit OK)
-- Stage 3: Thymeleaf website, admin console, web security chain, CSRF, rate limiting.
-- Stage 4: security scans (`gitleaks`, `OSV-Scanner`, `Semgrep`, `OWASP ZAP`), GitHub Actions CI, `README.md`.
-- Note: `.env` exists only in the codespace (`0600`, gitignored).
+### Pending (Stage 4 — waiting for explicit OK)
+- Run free security scanners (`gitleaks`, `OSV-Scanner`, `Semgrep` CE, `OWASP ZAP` baseline) locally/in Docker, fix valid findings, re-scan.
+- Add `.github/workflows/ci.yml` running tests, `gitleaks`, and `OSV-Scanner`.
+- Write `README.md` with problem statement, Mermaid architecture diagram, trade-offs, real Stage 2 + 20-endpoint benchmark tables, `SIGKILL` chaos summary, local run steps, and env var reference.

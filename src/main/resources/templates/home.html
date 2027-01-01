@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Reliable Webhook Delivery')}"></head>
+<body>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicHeader}"></header>
+
+<main id="main-content">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">Java 21 · Spring Boot · PostgreSQL 16</span>
+        <h1>Webhooks built to survive crashes, retries, and hostile URLs.</h1>
+        <p class="hero-lead">
+          QueueForge is a fault-tolerant, multi-tenant, idempotent webhook delivery engine using
+          PostgreSQL <code>SKIP LOCKED</code> leases, fencing tokens, HMAC-SHA256 signing,
+          DNS-pinned SSRF protection, and circuit breakers — without Redis or Kafka.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="/docs">Read API Docs</a>
+          <a class="btn btn-secondary" href="/admin">Open Admin Console</a>
+        </div>
+        <div class="hero-meta">
+          <span>Single-tx idempotency</span>
+          <span>Fencing lease recovery</span>
+          <span>Zero external brokers</span>
+        </div>
+      </div>
+
+      <div class="flow-card" aria-label="Animated webhook delivery pipeline diagram">
+        <div class="flow-card-head">
+          <span class="mono">delivery-pipeline.svg</span>
+          <span class="badge badge-ok">LIVE FLOW</span>
+        </div>
+        <svg class="flow-svg" viewBox="0 0 540 310" role="img" aria-label="Ingest API writes to PostgreSQL outbox, worker acquires lease, sends signed HTTP POST, or routes to retry, circuit breaker, or dead-letter queue">
+          <!-- Paths (background tracks) -->
+          <path class="flow-wire" d="M 118 76 L 166 76"/>
+          <path class="flow-wire" d="M 278 76 L 326 76"/>
+          <path class="flow-wire" d="M 382 106 C 382 140, 102 122, 102 162"/>
+          <path class="flow-wire" d="M 382 106 C 382 140, 270 122, 270 162"/>
+          <path class="flow-wire" d="M 382 106 C 382 140, 444 122, 444 162"/>
+          <path class="flow-wire" d="M 270 218 C 270 248, 355 248, 355 262"/>
+          <path class="flow-wire" d="M 444 218 C 444 248, 412 248, 412 262"/>
+
+          <!-- Animated flow overlays -->
+          <path class="flow-wire-anim" d="M 118 76 L 166 76"/>
+          <path class="flow-wire-anim" d="M 278 76 L 326 76"/>
+          <path class="flow-wire-ok" d="M 382 106 C 382 140, 102 122, 102 162"/>
+          <path class="flow-wire-warn" d="M 382 106 C 382 140, 270 122, 270 162"/>
+          <path class="flow-wire-danger" d="M 382 106 C 382 140, 444 122, 444 162"/>
+          <path class="flow-wire-warn" d="M 270 218 C 270 248, 355 248, 355 262"/>
+          <path class="flow-wire-danger" d="M 444 218 C 444 248, 412 248, 412 262"/>
+
+          <!-- Row 1: Ingest -> Outbox -> Worker Lease -->
+          <rect class="flow-node" x="14" y="44" width="104" height="62" rx="10"/>
+          <text class="flow-label" x="66" y="70" text-anchor="middle">Ingest API</text>
+          <text class="flow-sub" x="66" y="88" text-anchor="middle">Idempotency-Key</text>
+
+          <rect class="flow-node-accent" x="166" y="44" width="112" height="62" rx="10"/>
+          <text class="flow-label" x="222" y="70" text-anchor="middle">PG Outbox</text>
+          <text class="flow-sub" x="222" y="88" text-anchor="middle">1 READ COMMITTED</text>
+
+          <rect class="flow-node" x="326" y="44" width="124" height="62" rx="10"/>
+          <circle class="pulse-dot" cx="339" cy="56" r="3"/>
+          <text class="flow-label" x="392" y="70" text-anchor="middle">Worker Lease</text>
+          <text class="flow-sub" x="388" y="88" text-anchor="middle">SKIP LOCKED + token</text>
+
+          <!-- Row 2: Signed POST / Retry / Circuit Breaker -->
+          <rect class="flow-node-ok" x="22" y="162" width="160" height="56" rx="10"/>
+          <text class="flow-label" x="102" y="187" text-anchor="middle">Signed Delivery</text>
+          <text class="flow-sub" x="102" y="204" text-anchor="middle">2xx · HMAC · DNS-pinned</text>
+
+          <rect class="flow-node-warn" x="200" y="162" width="140" height="56" rx="10"/>
+          <text class="flow-label" x="270" y="187" text-anchor="middle">Retry + Jitter</text>
+          <text class="flow-sub" x="270" y="204" text-anchor="middle">exp backoff · max 5</text>
+
+          <rect class="flow-node-danger" x="358" y="162" width="164" height="56" rx="10"/>
+          <text class="flow-label" x="440" y="187" text-anchor="middle">Circuit Breaker</text>
+          <text class="flow-sub" x="440" y="204" text-anchor="middle">OPEN / HALF_OPEN probe</text>
+
+          <!-- Row 3: DLQ + Replay -->
+          <rect class="flow-node-danger" x="280" y="256" width="210" height="42" rx="10"/>
+          <text class="flow-label" x="385" y="275" text-anchor="middle">Dead-Letter Queue (DLQ)</text>
+          <text class="flow-sub" x="385" y="290" text-anchor="middle">full history · manual / bulk replay</text>
+
+          <!-- Small legend -->
+          <rect class="flow-node" x="22" y="256" width="234" height="42" rx="10"/>
+          <text class="flow-label" x="139" y="275" text-anchor="middle">Heartbeat Lease Renewal</text>
+          <text class="flow-sub" x="139" y="290" text-anchor="middle">reclaimed automatically on SIGKILL</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Core reliability guarantees</h2>
+        <p>Every invariant is backed by explicit PostgreSQL transactions and tested against real Docker containers.</p>
+      </div>
+
+      <div class="grid-3">
+        <article class="card card-accent-top">
+          <span class="feature-kicker">Idempotency</span>
+          <h3>Single-transaction ingestion</h3>
+          <p>A unique-index claim on <code>(api_key_id, idempotency_key)</code> serializes duplicate requests in one <code>READ COMMITTED</code> transaction with zero stuck in-progress rows.</p>
+        </article>
+        <article class="card card-accent-top">
+          <span class="feature-kicker">Crash Recovery</span>
+          <h3>Fencing tokens &amp; heartbeats</h3>
+          <p>No database transaction is held open during HTTP delivery. Workers renew leases every third of the TTL, and stale workers are rejected on finalize.</p>
+        </article>
+        <article class="card card-accent-top">
+          <span class="feature-kicker">Protection</span>
+          <h3>DNS-pinned SSRF defense</h3>
+          <p>Blocks private, loopback, link-local, metadata, IPv4-mapped IPv6, and NAT64 ranges on both registration and send time, with redirects disabled.</p>
+        </article>
+        <article class="card">
+          <span class="feature-kicker">Resilience</span>
+          <h3>Circuit breaker with deferrals</h3>
+          <p>Consecutive failures trip endpoints to <code>OPEN</code>. Deferred deliveries keep their retry budget intact, and crashed <code>HALF_OPEN</code> probes expire cleanly.</p>
+        </article>
+        <article class="card">
+          <span class="feature-kicker">Multi-Tenancy</span>
+          <h3>Tenant-scoped Bearer API</h3>
+          <p>API keys are stored strictly as SHA-256 hashes with constant-time comparison. Cross-tenant ID lookups always return <code>404 Not Found</code>.</p>
+        </article>
+        <article class="card">
+          <span class="feature-kicker">Observability</span>
+          <h3>Full replay audit trail</h3>
+          <p>Pre-send attempt counting stops poison-pill loops. Replaying a dead-letter delivery preserves every previous attempt row chronologically.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-tight-top">
+    <div class="container">
+      <div class="card cta-banner">
+        <div>
+          <h3>Inspect deliveries, leases, and circuit states live</h3>
+          <p>Sign in to the Admin Console to manage endpoints across all API keys, replay dead-letter queues, and test with the dev receiver.</p>
+        </div>
+        <div class="action-row">
+          <a class="btn btn-primary" href="/login">Admin Sign In</a>
+          <a class="btn btn-secondary" href="/about">About This Project</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: publicFooter}"></footer>
+<script th:replace="~{fragments/layout :: scripts}"></script>
+</body>
+</html>
