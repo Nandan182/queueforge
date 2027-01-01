@@ -8,8 +8,9 @@
 *.jks
 *.keystore
 
-# Local specification, threat model & screenshots
+# Local specification, project log, threat model & screenshots
 SPEC.md
+PROJECT_LOG.md
 threat-model/
 screenshots/
 

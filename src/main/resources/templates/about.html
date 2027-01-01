@@ -23,7 +23,7 @@
     <section class="prose-card">
       <h2>Architecture stack</h2>
       <ul>
-        <li><strong>Backend:</strong> Java 21, Spring Boot 3.5, Spring JDBC / <code>JdbcClient</code> (explicit SQL), Flyway migrations, OkHttp 5.x with custom DNS-pinned SSRF checks.</li>
+        <li><strong>Backend:</strong> Java 21, Spring Boot 4.1, Spring JDBC / <code>JdbcClient</code> (explicit SQL), Flyway migrations, OkHttp 5.x with custom DNS-pinned SSRF checks.</li>
         <li><strong>Storage &amp; queueing:</strong> PostgreSQL 16 using <code>FOR UPDATE SKIP LOCKED</code>, transactional outbox fan-out, and fencing lease tokens.</li>
         <li><strong>Web interface:</strong> Server-rendered Thymeleaf templates with plain CSS and JavaScript, zero external CDNs, and strict Content Security Policy headers.</li>
       </ul>
